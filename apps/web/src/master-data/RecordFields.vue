@@ -4,7 +4,10 @@ import InputNumber from 'primevue/inputnumber';
 import InputText from 'primevue/inputtext';
 import Password from 'primevue/password';
 import Select from 'primevue/select';
-import Textarea from 'primevue/textarea';
+import { watch } from 'vue';
+import FormFeedback from '../components/FormFeedback.vue';
+import FormLabel from '../components/FormLabel.vue';
+import FormTextarea from '../components/FormTextarea.vue';
 import type { Field, FormValues } from './field-types';
 import LookupSelect from './LookupSelect.vue';
 
@@ -26,6 +29,14 @@ function numberValue(key: string) {
   const value = draft.value[key];
   return typeof value === 'number' ? value : null;
 }
+watch(
+  () => props.errors,
+  (errors) => {
+    const first = props.fields.find((field) => errors?.[field.key] && !field.disabled);
+    if (first && !props.disabled) document.getElementById(id(first.key))?.focus();
+  },
+  { flush: 'post' },
+);
 </script>
 
 <template>
@@ -36,15 +47,19 @@ function numberValue(key: string) {
       class="record-field"
       :class="{ 'record-field-wide': field.kind === 'textarea' }"
     >
-      <label :for="id(field.key)">{{ field.label }}</label>
+      <FormLabel :id="id(field.key) + '-label'" :for="id(field.key)" :required="field.required">
+        {{ field.label }}
+      </FormLabel>
       <LookupSelect
         v-if="field.lookup"
         :id="id(field.key)"
         v-model="draft[field.key]"
         :resource="field.lookup"
         :disabled="disabled || field.disabled"
+        :required="field.required"
         :invalid="Boolean(errors?.[field.key])"
         :described-by="describedBy(field)"
+        :labelled-by="id(field.key) + '-label'"
       />
       <Select
         v-else-if="field.kind === 'select'"
@@ -53,7 +68,8 @@ function numberValue(key: string) {
         :options="field.options"
         :disabled="disabled || field.disabled"
         :invalid="Boolean(errors?.[field.key])"
-        :aria-describedby="describedBy(field)"
+        :aria-labelledby="id(field.key) + '-label'"
+        :pt="{ label: { 'aria-describedby': describedBy(field), 'aria-required': field.required } }"
         option-label="label"
         option-value="value"
         placeholder="Selecciona una opción"
@@ -69,7 +85,11 @@ function numberValue(key: string) {
         :max-fraction-digits="0"
         :disabled="disabled || field.disabled"
         :invalid="Boolean(errors?.[field.key])"
-        :aria-describedby="describedBy(field)"
+        :pt="{
+          pcInputText: {
+            root: { 'aria-describedby': describedBy(field), 'aria-required': field.required },
+          },
+        }"
         fluid
         @update:model-value="draft[field.key] = $event ?? null"
       />
@@ -98,16 +118,16 @@ function numberValue(key: string) {
         fluid
         @update:model-value="draft[field.key] = $event ?? ''"
       />
-      <Textarea
+      <FormTextarea
         v-else-if="field.kind === 'textarea'"
         :id="id(field.key)"
         :model-value="textValue(field.key)"
         :maxlength="field.max"
         :disabled="disabled || field.disabled"
         :invalid="Boolean(errors?.[field.key])"
+        :aria-required="field.required"
         :aria-describedby="describedBy(field)"
         rows="3"
-        fluid
         @update:model-value="draft[field.key] = $event ?? ''"
       />
       <InputText
@@ -125,12 +145,12 @@ function numberValue(key: string) {
         fluid
         @update:model-value="draft[field.key] = $event ?? ''"
       />
-      <p v-if="errors?.[field.key]" :id="id(field.key) + '-hint'" class="field-error">
-        {{ errors[field.key] }}
-      </p>
-      <p v-else-if="field.help" :id="id(field.key) + '-hint'" class="record-hint">
-        {{ field.help }}
-      </p>
+      <FormFeedback
+        v-if="field.required || field.help || errors?.[field.key]"
+        :id="id(field.key) + '-hint'"
+        :error="errors?.[field.key]"
+        :hint="field.help"
+      />
     </div>
   </div>
 </template>

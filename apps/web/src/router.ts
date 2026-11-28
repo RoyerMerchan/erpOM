@@ -11,6 +11,7 @@ declare module 'vue-router' {
     permission?: PermissionCode;
     extraPermission?: PermissionCode;
     area?: string;
+    sectionLabel?: string;
   }
 }
 
@@ -24,7 +25,7 @@ export function createAppRouter(pinia: Pinia) {
         path: '/dashboard',
         name: 'dashboard',
         component: () => import('./views/DashboardView.vue'),
-        meta: { requiresSession: true, permission: 'analytics.read' },
+        meta: { requiresSession: true, permission: 'analytics.read', area: 'dashboard' },
       },
       {
         path: '/reportes',
@@ -77,6 +78,7 @@ export function createAppRouter(pinia: Pinia) {
           permission: 'purchases.create',
           extraPermission: 'costs.read',
           area: 'products',
+          sectionLabel: 'Agregar existencia',
         },
       },
       {
@@ -115,6 +117,7 @@ export function createAppRouter(pinia: Pinia) {
           permission: 'purchases.update',
           extraPermission: 'costs.read',
           area: 'purchases',
+          sectionLabel: 'Editar compra',
         },
       },
       {
@@ -122,7 +125,12 @@ export function createAppRouter(pinia: Pinia) {
         name: 'purchase-detail',
         component: () => import('./views/PurchaseDetailView.vue'),
         props: true,
-        meta: { requiresSession: true, permission: 'purchases.read', area: 'purchases' },
+        meta: {
+          requiresSession: true,
+          permission: 'purchases.read',
+          area: 'purchases',
+          sectionLabel: 'Detalle de compra',
+        },
       },
       {
         path: '/ventas/pos',
@@ -141,7 +149,12 @@ export function createAppRouter(pinia: Pinia) {
         name: 'sale-detail',
         component: () => import('./views/SaleDetailView.vue'),
         props: true,
-        meta: { requiresSession: true, permission: 'sales.read', area: 'sales' },
+        meta: {
+          requiresSession: true,
+          permission: 'sales.read',
+          area: 'sales',
+          sectionLabel: 'Detalle de venta',
+        },
       },
       {
         path: '/apartados',
@@ -158,6 +171,7 @@ export function createAppRouter(pinia: Pinia) {
           permission: 'layaways.create',
           extraPermission: 'layaways.read',
           area: 'layaways',
+          sectionLabel: 'Nuevo apartado',
         },
       },
       {
@@ -165,7 +179,12 @@ export function createAppRouter(pinia: Pinia) {
         name: 'layaway-detail',
         component: () => import('./views/LayawayDetailView.vue'),
         props: true,
-        meta: { requiresSession: true, permission: 'layaways.read', area: 'layaways' },
+        meta: {
+          requiresSession: true,
+          permission: 'layaways.read',
+          area: 'layaways',
+          sectionLabel: 'Detalle de apartado',
+        },
       },
       {
         path: '/devoluciones',
@@ -188,6 +207,7 @@ export function createAppRouter(pinia: Pinia) {
           permission: 'returns.create',
           extraPermission: 'sales.read',
           area: 'sales',
+          sectionLabel: 'Nuevo cambio o devolución',
         },
       },
       {
@@ -200,6 +220,7 @@ export function createAppRouter(pinia: Pinia) {
           permission: 'returns.read',
           extraPermission: 'sales.read',
           area: 'sales',
+          sectionLabel: 'Detalle de cambio o devolución',
         },
       },
       ...(
@@ -255,6 +276,7 @@ export function createAppRouter(pinia: Pinia) {
           permission: 'finance.post',
           extraPermission: 'finance.read',
           area: 'finance',
+          sectionLabel: 'Nuevo movimiento',
         },
       },
       {
@@ -262,7 +284,12 @@ export function createAppRouter(pinia: Pinia) {
         name: 'finance-entry',
         component: () => import('./views/FinanceEntryView.vue'),
         props: true,
-        meta: { requiresSession: true, permission: 'finance.read', area: 'finance' },
+        meta: {
+          requiresSession: true,
+          permission: 'finance.read',
+          area: 'finance',
+          sectionLabel: 'Detalle de movimiento',
+        },
       },
       {
         path: '/configuracion',

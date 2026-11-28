@@ -1,18 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
-import { sections } from '../navigation';
+import { canOpenSection, sections } from '../navigation';
 import { useSessionStore } from '../stores/session';
 
 const route = useRoute();
 const session = useSessionStore();
 const links = computed(() =>
   sections.filter(
-    (section) =>
-      section.area === route.meta.area &&
-      section.showInSectionLinks !== false &&
-      session.can(section.permission) &&
-      (!section.requires || session.can(section.requires)),
+    (section) => section.area === route.meta.area && canOpenSection(section, session.can),
   ),
 );
 </script>

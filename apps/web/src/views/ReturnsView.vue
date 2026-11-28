@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import Button from 'primevue/button';
 import Column from 'primevue/column';
-import DataTable from 'primevue/datatable';
-import InputText from 'primevue/inputtext';
-import Message from 'primevue/message';
+import ErpDataTable from '../components/ErpDataTable.vue';
 import { onMounted, ref } from 'vue';
 import { correctionLabel } from '../after-sale/form';
 import { getCorrections } from '../after-sale/service';
 import AppShell from '../components/AppShell.vue';
 import PageHeading from '../components/PageHeading.vue';
+import TableSearch from '../components/TableSearch.vue';
 import SectionLinks from '../components/SectionLinks.vue';
 import { timeLabel } from '../master-data/field-types';
 import { usePagedList } from '../master-data/usePagedList';
@@ -22,23 +21,37 @@ function searchReturns() {
   filters.value = { q: search.value.trim(), ...(kind.value ? { kind: kind.value } : {}) };
   void load(filters.value, 1);
 }
+function clearFilters() {
+  search.value = '';
+  kind.value = '';
+  searchReturns();
+}
 onMounted(() => void load(filters.value));
 </script>
 
 <template>
   <AppShell>
-    <SectionLinks />
     <header class="module-heading">
       <PageHeading title="Cambios y devoluciones" />
       <RouterLink :to="{ name: 'sales' }" class="p-button p-component p-button-outlined">
         <i class="pi pi-search" aria-hidden="true" /> Buscar venta original
       </RouterLink>
     </header>
+    <SectionLinks />
     <section class="records-panel" aria-label="Historial de cambios y devoluciones">
-      <form class="sale-history-filters" role="search" @submit.prevent="searchReturns">
+      <form
+        class="sale-history-filters table-toolbar"
+        role="search"
+        @submit.prevent="searchReturns"
+      >
         <div class="field sale-history-search">
           <label for="returns-search">Número de movimiento, comprobante o cliente</label>
-          <InputText id="returns-search" v-model="search" maxlength="120" fluid />
+          <TableSearch
+            id="returns-search"
+            v-model="search"
+            maxlength="120"
+            placeholder="Movimiento, comprobante o cliente"
+          />
         </div>
         <div class="field">
           <label for="returns-type">Tipo</label>
@@ -49,19 +62,18 @@ onMounted(() => void load(filters.value));
           </select>
         </div>
         <Button type="submit" label="Filtrar" icon="pi pi-filter" variant="outlined" />
+        <Button label="Limpiar" type="button" severity="secondary" text @click="clearFilters" />
       </form>
-      <Message v-if="error" severity="error" class="records-message">
-        {{ error }}
-        <button type="button" class="inline-action" @click="load(filters)">Reintentar</button>
-      </Message>
-      <DataTable
+      <ErpDataTable
+        empty-title="Sin cambios ni devoluciones"
+        :error="error"
+        @retry="load(filters)"
         :value="items"
         :loading="loading"
-        :aria-busy="loading"
         :rows="limit"
         :first="(page - 1) * limit"
         :total-records="total"
-        :paginator="total > limit"
+        :paginator="total > 0"
         :table-style="{ minWidth: '45rem' }"
         data-key="id"
         lazy
@@ -71,11 +83,6 @@ onMounted(() => void load(filters.value));
         }"
         @page="load(filters, $event.page + 1)"
       >
-        <template #empty
-          ><p class="records-empty" role="status">
-            {{ loading ? 'Cargando movimientos…' : 'No hay movimientos para estos filtros.' }}
-          </p></template
-        >
         <Column header="Movimiento"
           ><template #body="{ data }">
             <RouterLink
@@ -101,10 +108,10 @@ onMounted(() => void load(filters.value));
         <Column header="Fecha"
           ><template #body="{ data }">{{ timeLabel(data.createdAt) }}</template></Column
         >
-        <Column header="Importe devuelto"
+        <Column header="Importe devuelto" header-class="table-number" body-class="table-number"
           ><template #body="{ data }">{{ formatMoney(data.returnedUsd, 'USD') }}</template></Column
         >
-      </DataTable>
+      </ErpDataTable>
     </section>
   </AppShell>
 </template>

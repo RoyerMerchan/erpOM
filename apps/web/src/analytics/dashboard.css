@@ -1,0 +1,378 @@
+.dashboard {
+  container: dashboard / inline-size;
+  min-inline-size: 0;
+}
+
+.dashboard-heading {
+  gap: 0.75rem 1rem;
+  margin-block-end: 1rem;
+}
+
+.dashboard-heading h1 {
+  font-size: clamp(1.55rem, 3.3vw, 2.05rem);
+  font-weight: 730;
+  letter-spacing: -0.035em;
+}
+
+.dashboard-description {
+  margin-block: 0.375rem 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.dashboard-heading .analytics-periods {
+  gap: 0.5rem 1.2rem;
+  margin-block-start: 0.75rem;
+}
+
+.dashboard-heading .analytics-periods dd {
+  font-size: 0.8125rem;
+}
+
+.dashboard-heading .analytics-periods > div:last-child dd {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.dashboard-reports-link.p-button,
+.dashboard .dashboard-advanced-toggle.p-button {
+  align-self: flex-start;
+  gap: 0.5rem;
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--om-steel);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.dashboard-reports-link.p-button {
+  min-block-size: 2.375rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.dashboard-reports-link.p-button:hover,
+.dashboard .dashboard-advanced-toggle.p-button:hover {
+  border-color: var(--om-steel);
+  background: #f4f7fa;
+  color: var(--ink);
+}
+
+.dashboard .analytics-filters-compact {
+  gap: 0.625rem;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+}
+
+.dashboard .analytics-filters-line {
+  align-items: end;
+  gap: 0.625rem;
+}
+
+.dashboard .analytics-filters-line .field {
+  flex: 0 1 9.25rem;
+  min-inline-size: min(7.75rem, 100%);
+  gap: 0.25rem;
+}
+
+.dashboard .analytics-filters-line .field:first-child {
+  flex-basis: 10.5rem;
+}
+
+.dashboard .analytics-filters-line label {
+  font-size: 0.75rem;
+}
+
+.dashboard .analytics-filters-line :is(.sale-native-select, .p-inputtext, .p-button) {
+  min-block-size: 2.25rem;
+  font-size: 0.8125rem;
+  padding-block: 0.375rem;
+}
+
+.dashboard .analytics-filters-line .p-button {
+  padding-inline: 0.625rem;
+}
+
+.dashboard .analytics-filter-action {
+  justify-content: flex-start;
+  gap: 0.375rem;
+  margin-inline-start: auto;
+}
+
+.dashboard .analytics-filter-action [type='submit'] {
+  border-color: var(--om-steel);
+  background: var(--om-steel);
+  color: #fff;
+}
+
+.dashboard .analytics-filter-action [type='submit']:not(:disabled):hover {
+  border-color: var(--om-steel-hover);
+  background: var(--om-steel-hover);
+}
+
+.dashboard .analytics-extra {
+  padding-block-start: 0.625rem;
+}
+
+.dashboard .analytics-content {
+  gap: 1.25rem;
+}
+
+.dashboard-section,
+.dashboard-columns,
+.dashboard-detail-body {
+  display: grid;
+  gap: 0.625rem;
+  min-inline-size: 0;
+}
+
+.dashboard .analytics-content > .dashboard-section + .dashboard-section {
+  margin-block-start: 0;
+}
+
+.dashboard .analytics-section-title {
+  font-size: 1rem;
+  font-weight: 710;
+}
+
+.dashboard-columns {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.dashboard .analytics-metrics:not(.analytics-metrics-compact) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.625rem;
+}
+
+.dashboard .analytics-metrics:not(.analytics-metrics-compact) .analytics-metric {
+  padding: 1rem;
+  border-radius: 0.75rem;
+  box-shadow: none;
+}
+
+.dashboard .analytics-metric dt {
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+.dashboard .analytics-metric-icon {
+  flex-basis: 1.375rem;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  border-radius: 0.35rem;
+  background: #eff3f6;
+  color: var(--om-steel);
+  font-size: 0.75rem;
+}
+
+.dashboard .analytics-metrics:not(.analytics-metrics-compact) .analytics-metric dd:nth-child(2) {
+  font-size: clamp(1.125rem, 2cqi, 1.5rem);
+  font-weight: 720;
+}
+
+.dashboard .analytics-metric dd a {
+  display: inline-flex;
+  max-inline-size: 100%;
+  align-items: baseline;
+  gap: 0.25rem;
+}
+
+.dashboard .analytics-metric-link {
+  flex: none;
+  margin-inline-start: 0;
+}
+
+.dashboard .analytics-comparison {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+}
+
+.dashboard .analytics-metrics-compact .analytics-comparison {
+  justify-content: flex-end;
+}
+
+.dashboard-variation {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--om-steel);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.dashboard-variation .pi {
+  font-size: 0.625rem;
+}
+
+.dashboard .dashboard-metric-note {
+  margin-block-start: 0.35rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.dashboard :is(.analytics-chart, .analytics-table-panel) {
+  gap: 0.625rem;
+  padding: 0.875rem;
+  border-radius: 0.75rem;
+  box-shadow: none;
+}
+
+.dashboard :is(.analytics-chart, .analytics-table-panel) h3 {
+  font-size: 0.9375rem;
+}
+
+.dashboard .analytics-chart .analytics-current {
+  background: var(--om-steel);
+}
+
+.dashboard .analytics-chart .analytics-previous {
+  background: #778a9b;
+}
+
+.dashboard .analytics-legend {
+  gap: 0.625rem;
+}
+
+.dashboard .analytics-chart-body {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.dashboard .analytics-axis {
+  display: flex;
+}
+
+.dashboard :is(.analytics-axis, .analytics-plot) {
+  block-size: 8rem;
+}
+
+.dashboard .analytics-empty {
+  padding: 0.25rem 0;
+  border-radius: 0;
+  background: none;
+}
+
+.dashboard :is(.analytics-data summary, .inline-action) {
+  color: var(--om-steel);
+}
+
+.dashboard .analytics-table :is(th, td) {
+  padding: 0.5rem 0.55rem;
+}
+
+.dashboard .analytics-table th {
+  background: #f4f6f8;
+}
+
+.dashboard
+  .analytics-table-panel:not(.dashboard-recent-sales)
+  .analytics-table
+  :is(th, td):first-child:not(.is-number) {
+  min-inline-size: 9rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.dashboard-detail-list {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.dashboard-detail {
+  min-inline-size: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+  background: var(--surface);
+}
+
+.dashboard-detail > summary {
+  padding: 0.625rem 0.875rem;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.dashboard-detail[open] > summary {
+  border-block-end: 1px solid var(--line);
+}
+
+.dashboard-detail-body {
+  justify-items: stretch;
+  padding: 0.875rem;
+}
+
+.dashboard-detail-body > .inline-action {
+  justify-self: start;
+}
+
+@container dashboard (min-width: 20rem) {
+  .dashboard .analytics-metrics:not(.analytics-metrics-compact) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container dashboard (max-width: 44rem) {
+  .dashboard .analytics-filters-line .field,
+  .dashboard .analytics-filters-line .field:first-child {
+    flex: 1 1 8rem;
+  }
+
+  .dashboard .analytics-filter-action {
+    inline-size: 100%;
+    margin-inline-start: 0;
+  }
+}
+
+@container dashboard (max-width: 27rem) {
+  .dashboard .analytics-filter-action {
+    gap: 0.25rem;
+  }
+
+  .dashboard .analytics-filter-action .p-button {
+    gap: 0.325rem;
+    padding-inline: 0.4375rem;
+  }
+
+  .dashboard .analytics-filter-action .p-button-icon {
+    font-size: 0.875rem;
+  }
+}
+
+@container dashboard (min-width: 50rem) {
+  .dashboard-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-recent-sales {
+    grid-column: 1 / -1;
+  }
+
+  .dashboard-activity-columns {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr);
+  }
+}
+
+@media (min-width: 901px) {
+  @container dashboard (min-width: 40rem) {
+    .dashboard .analytics-metrics:not(.analytics-metrics-compact) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @container dashboard (min-width: 56rem) {
+    .dashboard .analytics-metrics:not(.analytics-metrics-compact) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  @container dashboard (min-width: 70rem) {
+    .dashboard .analytics-metrics:not(.analytics-metrics-compact) {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+}

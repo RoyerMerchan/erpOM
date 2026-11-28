@@ -3,18 +3,22 @@ import { inventoryAdjustment, inventoryQuerySchema } from '@max-sport/shared';
 import type { InventoryRow } from '@max-sport/shared';
 import Button from 'primevue/button';
 import Column from 'primevue/column';
-import DataTable from 'primevue/datatable';
+import ErpDataTable from '../components/ErpDataTable.vue';
 import Dialog from 'primevue/dialog';
 import InputText from 'primevue/inputtext';
 import Message from 'primevue/message';
 import Select from 'primevue/select';
 import Tag from 'primevue/tag';
-import Textarea from 'primevue/textarea';
+import FormTextarea from '../components/FormTextarea.vue';
+import FormFeedback from '../components/FormFeedback.vue';
+import FormLabel from '../components/FormLabel.vue';
+import { fieldIssueMessages } from '../master-data/field-types';
 import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import AppShell from '../components/AppShell.vue';
 import PageHeading from '../components/PageHeading.vue';
+import TableSearch from '../components/TableSearch.vue';
 import SectionLinks from '../components/SectionLinks.vue';
 import { timeLabel } from '../master-data/field-types';
 import type { FieldValue } from '../master-data/field-types';
@@ -38,13 +42,13 @@ const query = reactive({
   modelId: (initial?.modelId ?? null) as FieldValue,
 });
 const stockOptions = [
-  { value: 'ALL', label: 'Todas las existencias' },
+  { value: 'ALL', label: 'Todas' },
   { value: 'AVAILABLE', label: 'Con stock' },
   { value: 'LOW', label: 'Stock bajo' },
   { value: 'OUT', label: 'Agotadas' },
 ];
 const sizes = [
-  { value: 0, label: 'Todas las tallas' },
+  { value: 0, label: 'Todas' },
   ...Array.from({ length: 17 }, (_, index) => ({ value: index + 28, label: String(index + 28) })),
 ];
 const movementsLabel = {
@@ -76,6 +80,7 @@ const {
 } = history;
 const draft = reactive({ direction: 'out', quantity: '1', cost: '', reason: '' });
 const issue = ref('');
+const adjustmentErrors = ref<Record<string, string>>({});
 const processing = ref(false);
 let key = operationKey();
 const directionOptions = computed(() => [
@@ -103,6 +108,11 @@ function showDetails(row: InventoryRow) {
   selected.value = row;
   open.value = 'details';
 }
+function stockStatus(row: InventoryRow) {
+  if (!row.active) return 'Archivada';
+  if (!row.available) return 'Agotada';
+  return row.lowStock ? 'Stock bajo' : '';
+}
 function showHistory(row: InventoryRow) {
   selected.value = row;
   open.value = 'history';
@@ -113,15 +123,17 @@ function showAdjust(row: InventoryRow) {
   selected.value = row;
   Object.assign(draft, { direction: 'out', quantity: '1', cost: '', reason: '' });
   issue.value = '';
+  adjustmentErrors.value = {};
   open.value = 'adjustment';
 }
 async function apply() {
   if (!selected.value || processing.value) return;
   const id = selected.value.id;
   issue.value = '';
+  adjustmentErrors.value = {};
   const quantity = Number(draft.quantity);
   if (!Number.isInteger(quantity) || quantity < 1) {
-    issue.value = 'La cantidad debe ser un número entero positivo.';
+    adjustmentErrors.value = { quantityDelta: 'Ingresa una cantidad entera mayor que cero.' };
     return;
   }
   const body = {
@@ -131,7 +143,8 @@ async function apply() {
   };
   const result = inventoryAdjustment.safeParse({ ...body, operationId: key({ id, body }) });
   if (!result.success) {
-    issue.value = result.error.issues[0]?.message ?? 'Revisa el ajuste.';
+    adjustmentErrors.value = fieldIssueMessages(result.error.issues);
+    issue.value = result.error.issues.find(({ path }) => !path.length)?.message ?? '';
     return;
   }
   processing.value = true;
@@ -146,87 +159,111 @@ async function apply() {
     processing.value = false;
   }
 }
+function clearFilters() {
+  Object.assign(query, { search: '', stock: 'ALL', size: 0, brandId: null, modelId: null });
+  submitSearch();
+}
 onMounted(() => void load());
 </script>
 
 <template>
   <AppShell>
-    <SectionLinks />
     <header class="module-heading">
       <div>
         <PageHeading title="Existencias" />
-        <p>Selecciona un producto para ver su detalle.</p>
+        <p>Existencias, códigos y precios por talla.</p>
       </div>
       <RouterLink v-if="canAddStock" :to="{ name: 'inventory-add' }" class="p-button p-component">
         <i class="pi pi-plus" aria-hidden="true" /> Agregar existencia
       </RouterLink>
+      <RouterLink
+        v-else-if="session.can('variants.read') && session.can('variants.create')"
+        :to="{ path: '/inventario/variantes', query: { nuevo: '1' } }"
+        class="p-button p-component"
+      >
+        <i class="pi pi-plus" aria-hidden="true" /> Preparar talla de catálogo
+      </RouterLink>
     </header>
+    <SectionLinks class="inventory-tabs" />
     <section class="records-panel" aria-label="Inventario por talla">
-      <form class="records-toolbar" @submit.prevent="submitSearch">
+      <form
+        class="records-toolbar table-toolbar inventory-toolbar"
+        role="search"
+        @submit.prevent="submitSearch"
+      >
         <div class="records-search">
-          <InputText
+          <TableSearch
             v-model="query.search"
             placeholder="Buscar por SKU, marca o modelo"
             aria-label="Buscar por SKU, marca o modelo"
             maxlength="120"
-            fluid
           /><Button type="submit" label="Buscar" severity="secondary" outlined />
         </div>
-        <Select
-          v-model="query.stock"
-          :options="stockOptions"
-          option-label="label"
-          option-value="value"
-          aria-label="Filtrar por stock"
-          @update:model-value="load(1)"
-        />
-        <Select
-          v-model="query.size"
-          :options="sizes"
-          option-label="label"
-          option-value="value"
-          aria-label="Filtrar por talla"
-          @update:model-value="load(1)"
-        />
+        <Button label="Limpiar" type="button" severity="secondary" text @click="clearFilters" />
+        <div class="inventory-filter-fields">
+          <div class="record-field">
+            <label id="inventory-stock-label" for="inventory-stock">Existencias</label>
+            <Select
+              v-model="query.stock"
+              input-id="inventory-stock"
+              :options="stockOptions"
+              option-label="label"
+              option-value="value"
+              aria-labelledby="inventory-stock-label"
+              fluid
+              @update:model-value="load(1)"
+            />
+          </div>
+          <div class="record-field">
+            <label id="inventory-size-label" for="inventory-size">Talla</label>
+            <Select
+              v-model="query.size"
+              input-id="inventory-size"
+              :options="sizes"
+              option-label="label"
+              option-value="value"
+              aria-labelledby="inventory-size-label"
+              fluid
+              @update:model-value="load(1)"
+            />
+          </div>
+          <div v-if="session.can('brands.read')" class="record-field">
+            <label id="inventory-brand-label" for="inventory-brand">Marca</label>
+            <LookupSelect
+              id="inventory-brand"
+              v-model="query.brandId"
+              resource="brands"
+              labelled-by="inventory-brand-label"
+              placeholder="Todas"
+              clearable
+              @update:model-value="load(1)"
+            />
+          </div>
+          <div v-if="session.can('models.read')" class="record-field">
+            <label id="inventory-model-label" for="inventory-model">Modelo</label>
+            <LookupSelect
+              id="inventory-model"
+              v-model="query.modelId"
+              resource="models"
+              labelled-by="inventory-model-label"
+              placeholder="Todos"
+              clearable
+              @update:model-value="load(1)"
+            />
+          </div>
+        </div>
       </form>
-      <div
-        v-if="session.can('brands.read') || session.can('models.read')"
-        class="inventory-filters"
-      >
-        <div v-if="session.can('brands.read')" class="record-field">
-          <label for="inventory-brand">Marca</label>
-          <LookupSelect
-            id="inventory-brand"
-            v-model="query.brandId"
-            resource="brands"
-            clearable
-            @update:model-value="load(1)"
-          />
-        </div>
-        <div v-if="session.can('models.read')" class="record-field">
-          <label for="inventory-model">Modelo</label>
-          <LookupSelect
-            id="inventory-model"
-            v-model="query.modelId"
-            resource="models"
-            clearable
-            @update:model-value="load(1)"
-          />
-        </div>
-      </div>
-      <Message v-if="error" severity="error" class="records-message"
-        >{{ error }}
-        <button type="button" class="inline-action" @click="load()">Reintentar</button></Message
-      >
-      <DataTable
+      <ErpDataTable
+        empty-title="Sin existencias para esta búsqueda"
+        :error="error"
+        @retry="load()"
         class="inventory-table"
         :value="items"
         :loading="loading"
-        :aria-busy="loading"
         :rows="limit"
         :total-records="total"
         :first="(page - 1) * limit"
-        :paginator="total > limit"
+        :paginator="total > 0"
         :table-style="{ tableLayout: 'fixed', width: '100%' }"
         data-key="id"
         lazy
@@ -236,17 +273,6 @@ onMounted(() => void load());
         }"
         @page="load($event.page + 1)"
       >
-        <template #empty
-          ><p class="records-empty" role="status">
-            {{
-              loading
-                ? 'Cargando existencias…'
-                : error
-                  ? 'Inventario no disponible.'
-                  : 'No hay productos por talla para estos filtros.'
-            }}
-          </p></template
-        >
         <Column header="Producto">
           <template #body="{ data }">
             <button
@@ -255,21 +281,58 @@ onMounted(() => void load());
               :aria-label="`Ver detalle de ${data.brandName} ${data.modelName}, talla ${data.size}${data.color ? ', ' + data.color : ''}`"
               @click="showDetails(data)"
             >
-              {{ data.brandName }} · {{ data.modelName }}
+              <span>{{ data.modelName }}</span>
+              <i class="pi pi-eye" aria-hidden="true" />
             </button>
-            <small v-if="data.color" class="inventory-sku">{{ data.color }}</small>
+            <small class="inventory-sku">
+              {{ data.brandName }}<template v-if="data.color"> · {{ data.color }}</template>
+            </small>
+            <small class="inventory-sku inventory-product-code" :title="data.sku">{{
+              data.sku
+            }}</small>
           </template>
         </Column>
-        <Column field="size" header="Talla" style="width: 15%" />
-        <Column header="Disponibles" style="width: 26%">
-          <template #body="{ data }"
-            ><strong>{{ data.available }}</strong></template
-          >
+        <Column
+          field="size"
+          header="Talla"
+          header-class="table-number inventory-size-column"
+          body-class="table-number"
+        />
+        <Column
+          header="Disponibles"
+          header-class="table-number inventory-available-column"
+          body-class="table-number"
+        >
+          <template #body="{ data }">
+            <span
+              class="inventory-stock-value"
+              :class="{
+                'inventory-stock-warning': data.active && (data.available === 0 || data.lowStock),
+                'inventory-stock-archived': !data.active,
+              }"
+              >{{ data.available }}</span
+            >
+            <small v-if="stockStatus(data)" class="inventory-sku">{{ stockStatus(data) }}</small>
+          </template>
         </Column>
-        <Column header="Precio" style="width: 24%">
-          <template #body="{ data }">{{ formatMoney(data.salePriceUsd, 'USD') }}</template>
+        <Column
+          header="Precio"
+          header-class="table-number inventory-price-column"
+          body-class="table-number"
+        >
+          <template #body="{ data }">
+            <strong class="inventory-sale-price">{{
+              formatMoney(data.salePriceUsd, 'USD')
+            }}</strong>
+            <small
+              v-if="session.can('costs.read') && data.unitCostUsd != null"
+              class="inventory-sku inventory-table-cost"
+            >
+              Costo FIFO {{ formatMoney(data.unitCostUsd, 'USD') }}
+            </small>
+          </template>
         </Column>
-      </DataTable>
+      </ErpDataTable>
     </section>
     <Dialog
       :visible="open === 'details'"
@@ -304,6 +367,14 @@ onMounted(() => void load());
           <div>
             <dt>Pares apartados</dt>
             <dd>{{ selected.reserved }}</dd>
+          </div>
+          <div>
+            <dt>Disponibles</dt>
+            <dd>{{ selected.available }}</dd>
+          </div>
+          <div>
+            <dt>Precio de venta</dt>
+            <dd>{{ formatMoney(selected.salePriceUsd, 'USD') }}</dd>
           </div>
           <div>
             <dt>Umbral de alerta</dt>
@@ -416,7 +487,7 @@ onMounted(() => void load());
       class="record-dialog"
       @update:visible="if (!$event) open = undefined;"
     >
-      <form novalidate class="record-form" @submit.prevent="apply">
+      <form id="stock-adjustment-form" novalidate class="record-form" @submit.prevent="apply">
         <p v-if="selected">
           {{ selected.modelName }} · Talla {{ selected.size }} ·
           {{ selected.available }} disponibles
@@ -431,58 +502,76 @@ onMounted(() => void load());
               :options="directionOptions"
               option-label="label"
               option-value="value"
+              :disabled="processing"
               fluid
             />
           </div>
           <div class="record-field">
-            <label for="stock-adjustment-qty">Cantidad</label
-            ><InputText
+            <FormLabel for="stock-adjustment-qty" required>Cantidad</FormLabel>
+            <InputText
               id="stock-adjustment-qty"
               v-model="draft.quantity"
               inputmode="numeric"
               maxlength="6"
+              aria-required="true"
+              :invalid="Boolean(adjustmentErrors.quantityDelta)"
+              :aria-describedby="
+                adjustmentErrors.quantityDelta ? 'stock-quantity-error' : undefined
+              "
+              :disabled="processing"
               fluid
             />
+            <FormFeedback id="stock-quantity-error" :error="adjustmentErrors.quantityDelta" />
           </div>
           <div v-if="draft.direction === 'in'" class="record-field">
-            <label for="stock-adjustment-cost">Costo por par (USD)</label
-            ><InputText
+            <FormLabel for="stock-adjustment-cost" required>Costo por par (USD)</FormLabel>
+            <InputText
               id="stock-adjustment-cost"
               v-model="draft.cost"
               inputmode="decimal"
               maxlength="19"
+              aria-required="true"
+              :invalid="Boolean(adjustmentErrors.unitCostUsd)"
+              :aria-describedby="adjustmentErrors.unitCostUsd ? 'stock-cost-error' : undefined"
+              :disabled="processing"
               fluid
             />
+            <FormFeedback id="stock-cost-error" :error="adjustmentErrors.unitCostUsd" />
           </div>
           <div class="record-field record-field-wide">
-            <label for="stock-adjustment-reason">Motivo</label>
-            <Textarea
+            <FormLabel for="stock-adjustment-reason" required>Motivo</FormLabel>
+            <FormTextarea
               id="stock-adjustment-reason"
               v-model="draft.reason"
               maxlength="500"
               rows="3"
-              fluid
+              aria-required="true"
+              :invalid="Boolean(adjustmentErrors.reason)"
+              :aria-describedby="adjustmentErrors.reason ? 'stock-reason-error' : undefined"
+              :disabled="processing"
             />
+            <FormFeedback id="stock-reason-error" :error="adjustmentErrors.reason" />
           </div>
         </div>
         <Message v-if="issue" severity="error">{{ issue }}</Message>
-        <div class="record-form-actions">
-          <Button
-            type="button"
-            label="Cancelar"
-            severity="secondary"
-            outlined
-            :disabled="processing"
-            @click="open = undefined"
-          />
-          <Button
-            type="submit"
-            label="Registrar ajuste"
-            :loading="processing"
-            :disabled="processing"
-          />
-        </div>
       </form>
+      <template #footer>
+        <Button
+          type="button"
+          label="Cancelar"
+          severity="secondary"
+          outlined
+          :disabled="processing"
+          @click="open = undefined"
+        />
+        <Button
+          type="submit"
+          form="stock-adjustment-form"
+          label="Registrar ajuste"
+          :loading="processing"
+          :disabled="processing"
+        />
+      </template>
     </Dialog>
   </AppShell>
 </template>

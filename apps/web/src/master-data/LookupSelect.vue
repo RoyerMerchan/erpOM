@@ -15,6 +15,7 @@ const props = defineProps<{
   describedBy?: string;
   labelledBy?: string;
   invalid?: boolean;
+  required?: boolean;
   clearable?: boolean;
   includeArchived?: boolean;
 }>();
@@ -23,6 +24,12 @@ const matches = ref<Option[]>([]);
 const selected = ref<Option>();
 const loading = ref(false);
 const error = ref('');
+const description = computed(
+  () =>
+    [props.describedBy, error.value ? props.id + '-lookup-error' : undefined]
+      .filter(Boolean)
+      .join(' ') || undefined,
+);
 let version = 0;
 
 const searchable = computed(() => props.resource !== 'currencies' && props.resource !== 'roles');
@@ -120,7 +127,7 @@ onBeforeUnmount(() => {
     :disabled="disabled"
     :invalid="invalid"
     :show-clear="clearable"
-    :aria-describedby="describedBy"
+    :pt="{ label: { 'aria-describedby': description, 'aria-required': required || undefined } }"
     :aria-labelledby="labelledBy"
     :placeholder="placeholder ?? 'Selecciona una opción'"
     empty-message="No hay opciones disponibles."
@@ -129,7 +136,7 @@ onBeforeUnmount(() => {
     @update:model-value="setValue"
     @filter="load($event.value)"
   />
-  <Message v-if="error" severity="error" size="small" variant="simple">
+  <Message v-if="error" :id="id + '-lookup-error'" severity="error" size="small" variant="simple">
     {{ error }}
     <button type="button" class="inline-action" @click="load()">Reintentar</button>
   </Message>

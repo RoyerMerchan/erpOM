@@ -4,7 +4,7 @@ import { tenderDraft } from '../sales/form';
 import type { TenderDraft } from '../sales/form';
 import TenderFields from '../sales/TenderFields.vue';
 
-const props = defineProps<{ label: string }>();
+const props = defineProps<{ label: string; showMethod?: boolean }>();
 const rows = defineModel<TenderDraft[]>({ required: true });
 </script>
 
@@ -23,7 +23,7 @@ const rows = defineModel<TenderDraft[]>({ required: true });
           @click="rows.splice(index, 1)"
         />
       </header>
-      <TenderFields v-model="rows[index]!" />
+      <TenderFields v-model="rows[index]!" :show-method />
     </div>
     <Button
       type="button"

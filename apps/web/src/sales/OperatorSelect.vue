@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { failureMessage } from '../purchasing/form';
 import { getSaleOperators } from './service';
 
-defineProps<{ id: string; placeholder: string }>();
+defineProps<{ id: string; placeholder: string; labelledBy?: string }>();
 const model = defineModel<string | null>({ required: true });
 type Operator = Awaited<ReturnType<typeof getSaleOperators>>['items'][number];
 const matches = ref<Operator[]>([]);
@@ -49,6 +49,7 @@ onBeforeUnmount(() => {
   <Select
     :input-id="id"
     :placeholder="placeholder"
+    :aria-labelledby="labelledBy"
     :model-value="model"
     :options="options"
     :loading="loading"

@@ -3,7 +3,8 @@ import type { InventoryRow } from '@max-sport/shared';
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
 import Message from 'primevue/message';
-import Paginator from 'primevue/paginator';
+import TablePagination from '../components/TablePagination.vue';
+import TableSearch from '../components/TableSearch.vue';
 import { computed, onMounted, ref, useId } from 'vue';
 import { usePagedList } from '../master-data/usePagedList';
 import { formatMoney } from '../purchasing/form';
@@ -11,7 +12,7 @@ import { getInventory } from '../purchasing/service';
 import { cartTotal } from './form';
 import type { StockSelection } from './form';
 
-defineProps<{ heading: string }>();
+defineProps<{ heading: string; showUnitPrice?: boolean }>();
 const cart = defineModel<StockSelection[]>({ required: true });
 const subtotal = computed(() => cartTotal(cart.value));
 const label = useId();
@@ -47,7 +48,13 @@ onMounted(() => void fetchPage());
     <form class="activity-search" role="search" @submit.prevent="searchItems">
       <div class="field">
         <label :for="label + '-query'">Modelo, marca o SKU</label>
-        <InputText :id="label + '-query'" v-model="search" maxlength="120" fluid />
+        <TableSearch
+          :id="label + '-query'"
+          v-model="search"
+          type="search"
+          maxlength="120"
+          placeholder="Buscar tallas"
+        />
       </div>
       <Button type="submit" label="Buscar" icon="pi pi-search" :loading="loading" />
     </form>
@@ -84,12 +91,11 @@ onMounted(() => void fetchPage());
         </div>
       </article>
     </div>
-    <Paginator
-      v-if="total > limit"
+    <TablePagination
+      v-if="total > 0"
       :rows="limit"
       :total-records="total"
       :first="(page - 1) * limit"
-      template="PrevPageLink CurrentPageReport NextPageLink"
       @page="fetchPage($event.page + 1)"
     />
     <div v-if="cart.length" class="activity-stack">
@@ -98,6 +104,7 @@ onMounted(() => void fetchPage());
         <div class="pos-product-info">
           <strong>{{ entry.row.modelName }}</strong>
           <small>Talla {{ entry.row.size }} · {{ entry.row.sku }}</small>
+          <small v-if="showUnitPrice">{{ formatMoney(entry.row.salePriceUsd, 'USD') }} / par</small>
         </div>
         <div class="field">
           <label :for="label + '-' + entry.row.id">Pares</label>

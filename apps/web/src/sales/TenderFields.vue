@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import { accountKindLabels, accountKindSchema } from '@max-sport/shared';
+import type { SalePreview } from '@max-sport/shared';
 import InputText from 'primevue/inputtext';
 import Message from 'primevue/message';
 import { ref, watch } from 'vue';
-import { textField } from '../master-data/field-types';
+import { textField, inputCurrencyLabel } from '../master-data/field-types';
 import LookupSelect from '../master-data/LookupSelect.vue';
 import { findRecord } from '../master-data/service';
-import { failureMessage } from '../purchasing/form';
+import { failureMessage, formatMoney } from '../purchasing/form';
 import type { TenderDraft } from './form';
 import UsdRateField from './UsdRateField.vue';
 
@@ -14,10 +16,12 @@ defineProps<{
   accountLabel?: string;
   hideReference?: boolean;
   quoteAt?: string;
+  showMethod?: boolean;
+  quote?: SalePreview['tenders'][number];
 }>();
 const draft = defineModel<TenderDraft>({ required: true });
 const currency = ref('');
-const kind = ref('');
+const kind = ref<keyof typeof accountKindLabels>();
 const error = ref('');
 watch(
   () => draft.value.accountId,
@@ -27,14 +31,15 @@ watch(
       current = false;
     });
     currency.value = '';
-    kind.value = '';
+    kind.value = undefined;
     error.value = '';
     if (typeof id !== 'string') return;
     try {
       const entry = await findRecord('accounts', id);
       if (!current) return;
       currency.value = textField(entry, 'currencyCode');
-      kind.value = textField(entry, 'kind');
+      const method = accountKindSchema.safeParse(entry.kind);
+      if (method.success) kind.value = method.data;
     } catch (failure) {
       if (current) error.value = failureMessage(failure, 'No se pudo consultar la cuenta.');
     }
@@ -44,7 +49,7 @@ watch(
 </script>
 
 <template>
-  <div class="sale-fields">
+  <div class="sale-fields" :class="{ 'tender-cashier-fields': showMethod }">
     <div class="field">
       <label :id="draft.key + '-account-label'" :for="draft.key + '-account'">{{
         accountLabel ?? (change ? 'Cuenta de efectivo' : 'Cuenta de cobro')
@@ -67,7 +72,9 @@ watch(
       </Message>
     </div>
     <div class="field">
-      <label :for="draft.key + '-amount'">Importe{{ currency ? ' en ' + currency : '' }}</label>
+      <label :for="draft.key + '-amount'"
+        >Importe{{ currency ? ' en ' + inputCurrencyLabel(currency) : '' }}</label
+      >
       <InputText
         :id="draft.key + '-amount'"
         v-model="draft.amount"
@@ -88,4 +95,17 @@ watch(
       <InputText :id="draft.key + '-reference'" v-model="draft.reference" maxlength="120" fluid />
     </div>
   </div>
+  <dl v-if="(showMethod && kind) || quote" class="tender-cashier-summary">
+    <div v-if="showMethod && kind">
+      <dt>Método</dt>
+      <dd>{{ accountKindLabels[kind] }}</dd>
+    </div>
+    <div v-if="quote && quote.currencyCode !== 'USD'">
+      <dt>Equivalente en USD</dt>
+      <dd>{{ formatMoney(quote.amountUsd, 'USD') }}</dd>
+      <small
+        >1 USD = {{ formatMoney(quote.unitsPerUsd, inputCurrencyLabel(quote.currencyCode)) }}</small
+      >
+    </div>
+  </dl>
 </template>

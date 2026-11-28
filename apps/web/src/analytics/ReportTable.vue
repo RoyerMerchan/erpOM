@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { AnalyticsTable } from '@max-sport/shared';
 import { computed, useId } from 'vue';
+import TableState from '../components/TableState.vue';
 import { actionLink, formatValue } from './form';
 
 const props = defineProps<{ table: AnalyticsTable; timezone: string; preview?: number }>();
@@ -16,13 +17,15 @@ const total = computed(() => props.table.rowCount ?? props.table.rows.length);
     <header class="sale-panel-header">
       <h3 :id="id">{{ table.title }}</h3>
     </header>
-    <p v-if="!rows.length" class="analytics-empty sale-muted">
-      <i class="pi pi-inbox" aria-hidden="true" />
-      Sin registros para los filtros aplicados.
-    </p>
+    <TableState v-if="!rows.length" />
     <template v-else>
-      <div class="analytics-table-scroll" role="group" :aria-label="table.title" tabindex="0">
-        <table class="analytics-table" :aria-labelledby="id">
+      <div
+        class="analytics-table-scroll erp-table-frame"
+        role="group"
+        :aria-label="table.title"
+        tabindex="0"
+      >
+        <table class="analytics-table erp-table" :aria-labelledby="id">
           <thead>
             <tr>
               <th

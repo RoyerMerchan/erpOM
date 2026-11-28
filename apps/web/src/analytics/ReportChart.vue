@@ -4,7 +4,11 @@ import { computed, useId } from 'vue';
 import { formatMoney } from '../purchasing/form';
 import { formatValue } from './form';
 
-const props = defineProps<{ trend: NonNullable<AnalyticsBlock['trend']>; timezone: string }>();
+const props = defineProps<{
+  trend: NonNullable<AnalyticsBlock['trend']>;
+  timezone: string;
+  compact?: boolean;
+}>();
 const id = useId();
 const rows = computed(() =>
   Array.from(
@@ -44,14 +48,18 @@ function axis(date: string) {
   <section class="sale-panel analytics-chart" :aria-labelledby="id">
     <header class="sale-panel-header">
       <h3 :id="id">{{ trend.label }}</h3>
-      <div class="analytics-legend">
+      <div v-if="!compact || hasData" class="analytics-legend">
         <span><i class="analytics-current" aria-hidden="true"></i> Actual</span>
         <span><i class="analytics-previous" aria-hidden="true"></i> Anterior</span>
       </div>
     </header>
     <p v-if="!hasData" class="analytics-empty sale-muted">
-      <i class="pi pi-chart-bar" aria-hidden="true" />
-      Los totales por intervalo son USD 0 en ambos períodos.
+      <i v-if="!compact" class="pi pi-chart-bar" aria-hidden="true" />
+      {{
+        compact && !rows.length
+          ? 'Sin datos para el período seleccionado.'
+          : 'Los totales por intervalo son USD 0 en ambos períodos.'
+      }}
     </p>
     <div v-else class="analytics-chart-body">
       <div class="analytics-axis" aria-hidden="true">
@@ -90,24 +98,31 @@ function axis(date: string) {
         </div>
       </div>
     </div>
-    <details v-if="rows.length" class="analytics-data">
+    <details v-if="rows.length && (!compact || hasData)" class="analytics-data">
       <summary>Ver valores del gráfico</summary>
-      <div class="analytics-table-scroll">
-        <table class="analytics-table">
+      <div
+        class="analytics-table-scroll erp-table-frame"
+        role="region"
+        :aria-label="'Valores de ' + trend.label"
+        tabindex="0"
+      >
+        <table class="analytics-table erp-table">
           <thead>
             <tr>
               <th scope="col">Fecha actual</th>
-              <th scope="col">USD actual</th>
+              <th scope="col" class="table-number">USD actual</th>
               <th scope="col">Fecha anterior</th>
-              <th scope="col">USD anterior</th>
+              <th scope="col" class="table-number">USD anterior</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="(entry, i) in rows" :key="i">
               <td>{{ formatValue(entry.current?.date, 'DATE', timezone) }}</td>
-              <td>{{ formatValue(entry.current?.value, 'USD', timezone) }}</td>
+              <td class="table-number">{{ formatValue(entry.current?.value, 'USD', timezone) }}</td>
               <td>{{ formatValue(entry.previous?.date, 'DATE', timezone) }}</td>
-              <td>{{ formatValue(entry.previous?.value, 'USD', timezone) }}</td>
+              <td class="table-number">
+                {{ formatValue(entry.previous?.value, 'USD', timezone) }}
+              </td>
             </tr>
           </tbody>
         </table>

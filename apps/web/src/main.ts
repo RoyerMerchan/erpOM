@@ -7,6 +7,8 @@ import './sales/styles.css';
 import './after-sale/styles.css';
 import './finance/styles.css';
 import './analytics/styles.css';
+import './components/tables.css';
+import './components/forms.css';
 import Aura from '@primeuix/themes/aura';
 import { definePreset } from '@primeuix/themes';
 import { createPinia } from 'pinia';
@@ -70,6 +72,12 @@ createApp(App)
         close: 'Cerrar',
         showPassword: 'Mostrar contraseña',
         hidePassword: 'Ocultar contraseña',
+        firstPageLabel: 'Primera página',
+        lastPageLabel: 'Última página',
+        nextPageLabel: 'Página siguiente',
+        prevPageLabel: 'Página anterior',
+        pageLabel: 'Página {page}',
+        rowsPerPageLabel: 'Registros por página',
       },
     },
   })

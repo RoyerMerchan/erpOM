@@ -2,13 +2,14 @@
 import { roleRecord } from '@max-sport/shared';
 import Button from 'primevue/button';
 import Checkbox from 'primevue/checkbox';
-import Message from 'primevue/message';
+import Column from 'primevue/column';
 import { useConfirm } from 'primevue/useconfirm';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref } from 'vue';
 import type { z } from 'zod';
 import { ApiRequestError } from '../api';
 import AppShell from '../components/AppShell.vue';
+import ErpDataTable from '../components/ErpDataTable.vue';
 import PageHeading from '../components/PageHeading.vue';
 import SectionLinks from '../components/SectionLinks.vue';
 import { getRoles, putFinancialPermissions } from '../master-data/service';
@@ -81,56 +82,77 @@ onMounted(load);
 
 <template>
   <AppShell>
-    <SectionLinks />
     <header class="module-heading">
       <div>
-        <PageHeading title="Roles y acceso" />
+        <PageHeading title="Roles y permisos" />
         <p>Configura quién puede consultar costos y utilidad.</p>
       </div>
     </header>
-    <p v-if="loading" class="records-empty" role="status">Cargando roles…</p>
-    <Message v-else-if="error" severity="error"
-      >{{ error }}
-      <button type="button" class="inline-action" @click="load">Reintentar</button></Message
-    >
-    <p v-else-if="!roles.length" class="records-empty">No hay roles disponibles.</p>
-    <section v-else class="records-panel role-list" aria-label="Acceso financiero por rol">
-      <article v-for="role in roles" :key="role.code" class="role-line">
-        <h2>{{ role.label }}</h2>
-        <div class="role-options">
-          <div class="checkbox-label">
+    <SectionLinks />
+    <section class="records-panel" aria-label="Acceso financiero por rol">
+      <ErpDataTable
+        :value="roles"
+        :loading="loading"
+        :error="error"
+        empty-title="Sin roles disponibles"
+        empty-description="No se encontraron roles habilitados para esta vista."
+        data-key="code"
+        scrollable
+        :pt="{ tableContainer: { tabindex: 0, role: 'region', 'aria-label': 'Permisos por rol' } }"
+        @retry="load"
+      >
+        <Column header="Rol">
+          <template #body="{ data }">
+            <span class="table-role">{{ data.label }}</span>
+          </template>
+        </Column>
+        <Column header="Costos">
+          <template #body="{ data }">
             <Checkbox
-              v-model="role.costs"
-              :input-id="role.code + '-costs'"
+              v-model="data.costs"
+              :input-id="data.code + '-costs'"
               :disabled="
-                role.code === 'ADMIN' || !!saving || !session.can('roles.financial.update')
+                data.code === 'ADMIN' || !!saving || !session.can('roles.financial.update')
               "
               binary
             />
-            <label :for="role.code + '-costs'">Costos</label>
-          </div>
-          <div class="checkbox-label">
+            <label class="sr-only" :for="data.code + '-costs'">Costos de {{ data.label }}</label>
+          </template>
+        </Column>
+        <Column header="Utilidad">
+          <template #body="{ data }">
             <Checkbox
-              v-model="role.profits"
-              :input-id="role.code + '-profits'"
+              v-model="data.profits"
+              :input-id="data.code + '-profits'"
               :disabled="
-                role.code === 'ADMIN' || !!saving || !session.can('roles.financial.update')
+                data.code === 'ADMIN' || !!saving || !session.can('roles.financial.update')
               "
               binary
             />
-            <label :for="role.code + '-profits'">Utilidad</label>
-          </div>
-        </div>
-        <Button
-          v-if="role.code !== 'ADMIN' && session.can('roles.financial.update')"
-          outlined
-          size="small"
-          label="Guardar"
-          :disabled="!canSave(role) || !!saving"
-          :loading="saving === role.code"
-          @click="confirmSave(role)"
-        />
-      </article>
+            <label class="sr-only" :for="data.code + '-profits'"
+              >Utilidad de {{ data.label }}</label
+            >
+          </template>
+        </Column>
+        <Column
+          v-if="session.can('roles.financial.update')"
+          header="Acciones"
+          header-class="table-actions-column"
+        >
+          <template #body="{ data }">
+            <Button
+              v-if="data.code !== 'ADMIN'"
+              outlined
+              size="small"
+              label="Guardar"
+              :aria-label="'Guardar permisos de ' + data.label"
+              :disabled="!canSave(data) || !!saving"
+              :loading="saving === data.code"
+              @click="confirmSave(data)"
+            />
+          </template>
+        </Column>
+      </ErpDataTable>
     </section>
   </AppShell>
 </template>

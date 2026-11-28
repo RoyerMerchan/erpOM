@@ -8,7 +8,7 @@ import { ApiRequestError } from '../api';
 import AppShell from '../components/AppShell.vue';
 import PageHeading from '../components/PageHeading.vue';
 import SectionLinks from '../components/SectionLinks.vue';
-import { formPayload } from '../master-data/field-types';
+import { fieldIssueMessages, formPayload } from '../master-data/field-types';
 import type { Field, FormValues } from '../master-data/field-types';
 import RecordFields from '../master-data/RecordFields.vue';
 import { getShop, putShop } from '../master-data/service';
@@ -68,9 +68,7 @@ async function submit() {
   saveError.value = '';
   const parsed = shopInput.safeParse(formPayload(fields, draft.value));
   if (!parsed.success) {
-    for (const issue of parsed.error.issues) {
-      if (typeof issue.path[0] === 'string') errors.value[issue.path[0]] ??= issue.message;
-    }
+    errors.value = fieldIssueMessages(parsed.error.issues);
     return;
   }
   saving.value = true;

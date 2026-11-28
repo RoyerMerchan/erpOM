@@ -4,7 +4,10 @@ import type { CreateLayawayInput } from '@max-sport/shared';
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
 import Message from 'primevue/message';
-import Textarea from 'primevue/textarea';
+import FormTextarea from '../components/FormTextarea.vue';
+import FormFeedback from '../components/FormFeedback.vue';
+import FormLabel from '../components/FormLabel.vue';
+import { fieldIssueMessages } from '../master-data/field-types';
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { cartInput, paymentInputs } from '../after-sale/form';
@@ -30,6 +33,8 @@ const payments = ref<TenderDraft[]>([]);
 const posting = ref(false);
 const attempt = ref<CreateLayawayInput>();
 const error = ref('');
+const fieldErrors = ref<Record<string, string>>({});
+const extraFields = ref<HTMLDetailsElement>();
 const idFor = operationKey();
 
 async function reserve() {
@@ -44,12 +49,20 @@ async function reserve() {
     };
     const input = createLayawayInput.safeParse({ ...body, operationId: idFor(body) });
     if (!input.success) {
-      error.value = input.error.issues[0]?.message ?? 'Revisa los datos del apartado.';
+      fieldErrors.value = fieldIssueMessages(input.error.issues);
+      if ((fieldErrors.value.expiresAt || fieldErrors.value.notes) && extraFields.value) {
+        extraFields.value.open = true;
+      }
+      error.value =
+        input.error.issues.find(
+          ({ path }) => path[0] !== 'customerId' && path[0] !== 'expiresAt' && path[0] !== 'notes',
+        )?.message ?? '';
       return;
     }
     attempt.value = input.data;
   }
   posting.value = true;
+  fieldErrors.value = {};
   error.value = '';
   try {
     const record = await createLayaway(attempt.value);
@@ -82,23 +95,30 @@ async function reserve() {
         <p>Elige cliente y tallas. Los pares se reservan y la venta se registra al entregar.</p>
       </div>
     </header>
-    <div class="pos-layout" :inert="posting" :aria-busy="posting">
-      <StockCart v-model="cart" heading="Tallas para reservar" :inert="!!attempt" />
+    <div class="pos-layout layaway-editor" :inert="posting" :aria-busy="posting">
+      <StockCart v-model="cart" heading="Tallas para reservar" show-unit-price :inert="!!attempt" />
       <section class="sale-panel activity-stack" aria-labelledby="layaway-details">
         <h2 id="layaway-details">Datos del apartado</h2>
         <form class="activity-stack" @submit.prevent="reserve">
           <div class="activity-stack" :inert="!!attempt">
             <div class="field">
-              <label id="layaway-customer-label" for="layaway-customer">Cliente</label>
+              <FormLabel id="layaway-customer-label" for="layaway-customer" required
+                >Cliente</FormLabel
+              >
               <LookupSelect
                 id="layaway-customer"
                 labelled-by="layaway-customer-label"
                 v-model="customerId"
                 resource="customers"
+                :invalid="Boolean(fieldErrors.customerId)"
+                :described-by="fieldErrors.customerId ? 'layaway-customer-error' : undefined"
+                placeholder="Selecciona un cliente"
                 clearable
+                required
               />
+              <FormFeedback id="layaway-customer-error" :error="fieldErrors.customerId" />
             </div>
-            <details class="pos-section">
+            <details ref="extraFields" class="pos-section">
               <summary>Fecha límite y notas</summary>
               <div class="field">
                 <label for="layaway-expiry">Vencimiento opcional</label>
@@ -107,23 +127,46 @@ async function reserve() {
                   v-model="expires"
                   type="datetime-local"
                   aria-describedby="layaway-tz"
+                  :invalid="Boolean(fieldErrors.expiresAt)"
                   fluid
                 />
-                <small id="layaway-tz" class="sale-muted">{{ browserTimeZone }}</small>
+                <FormFeedback
+                  id="layaway-tz"
+                  :error="fieldErrors.expiresAt"
+                  :hint="browserTimeZone"
+                />
               </div>
               <div class="field">
                 <label for="layaway-note">Notas</label>
-                <Textarea id="layaway-note" v-model="notes" rows="2" maxlength="2000" fluid />
+                <FormTextarea
+                  id="layaway-note"
+                  v-model="notes"
+                  rows="2"
+                  maxlength="2000"
+                  :invalid="Boolean(fieldErrors.notes)"
+                  :aria-describedby="fieldErrors.notes ? 'layaway-notes-error' : undefined"
+                />
+                <FormFeedback
+                  v-if="fieldErrors.notes"
+                  id="layaway-notes-error"
+                  :error="fieldErrors.notes"
+                />
               </div>
             </details>
-            <h3>Anticipo inicial (opcional)</h3>
-            <TenderList v-model="payments" label="Abono" />
+            <section
+              class="activity-stack layaway-deposit"
+              aria-labelledby="layaway-initial-deposit"
+            >
+              <h3 id="layaway-initial-deposit">Anticipo inicial (opcional)</h3>
+              <TenderList v-model="payments" label="Abono" show-method />
+            </section>
           </div>
           <Message v-if="error" severity="error">{{ error }}</Message>
           <Button
             type="submit"
             :label="attempt && !posting ? 'Comprobar reserva' : 'Reservar tallas'"
             icon="pi pi-bookmark"
+            class="sale-primary"
             :loading="posting"
           />
         </form>

@@ -3,14 +3,14 @@ import { layawayStatusLabels } from '@max-sport/shared';
 import Button from 'primevue/button';
 import Checkbox from 'primevue/checkbox';
 import Column from 'primevue/column';
-import DataTable from 'primevue/datatable';
-import InputText from 'primevue/inputtext';
-import Message from 'primevue/message';
+import ErpDataTable from '../components/ErpDataTable.vue';
 import { onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
+import LayawayStatus from '../after-sale/LayawayStatus.vue';
 import { getLayaways } from '../after-sale/service';
 import AppShell from '../components/AppShell.vue';
 import PageHeading from '../components/PageHeading.vue';
+import TableSearch from '../components/TableSearch.vue';
 import { timeLabel } from '../master-data/field-types';
 import { usePagedList } from '../master-data/usePagedList';
 import { formatMoney } from '../purchasing/form';
@@ -30,6 +30,12 @@ const applyFilters = () => {
   };
   void load(filters.value, 1);
 };
+function clearFilters() {
+  search.value = '';
+  status.value = '';
+  overdue.value = false;
+  applyFilters();
+}
 onMounted(applyFilters);
 </script>
 
@@ -45,16 +51,22 @@ onMounted(applyFilters);
         <i class="pi pi-plus" aria-hidden="true" /> Nuevo apartado
       </RouterLink>
     </header>
-    <section class="records-panel" aria-label="Listado de apartados">
+    <section class="records-panel sale-responsive-panel" aria-label="Listado de apartados">
       <form
-        class="sale-history-filters"
+        class="sale-history-filters table-toolbar"
         role="search"
         aria-label="Filtrar apartados"
         @submit.prevent="applyFilters"
       >
         <div class="field sale-history-search">
           <label for="layaway-search">Número, cliente, modelo o SKU</label>
-          <InputText id="layaway-search" v-model="search" type="search" maxlength="120" fluid />
+          <TableSearch
+            id="layaway-search"
+            v-model="search"
+            type="search"
+            maxlength="120"
+            placeholder="Número, cliente, modelo o SKU"
+          />
         </div>
         <div class="field">
           <label for="layaway-status">Estado</label>
@@ -70,20 +82,19 @@ onMounted(applyFilters);
           <span>Vencidos sin cerrar</span>
         </label>
         <Button type="submit" label="Filtrar" icon="pi pi-filter" variant="outlined" />
+        <Button label="Limpiar" type="button" severity="secondary" text @click="clearFilters" />
       </form>
-      <Message v-if="error" severity="error" class="records-message">
-        {{ error }}
-        <button type="button" class="inline-action" @click="load(filters)">Reintentar</button>
-      </Message>
-      <DataTable
+      <ErpDataTable
+        class="sale-responsive-table"
+        empty-title="Sin apartados para estos filtros"
+        :error="error"
+        @retry="load(filters)"
         :value="items"
         :loading="loading"
-        :aria-busy="loading"
         :rows="limit"
         :first="(page - 1) * limit"
         :total-records="total"
-        :paginator="total > limit"
-        :table-style="{ minWidth: '43rem' }"
+        :paginator="total > 0"
         data-key="id"
         lazy
         scrollable
@@ -92,41 +103,58 @@ onMounted(applyFilters);
         }"
         @page="load(filters, $event.page + 1)"
       >
-        <template #empty
-          ><p class="records-empty" role="status">
-            {{ loading ? 'Cargando apartados…' : 'No hay apartados para estos filtros.' }}
-          </p></template
-        >
-        <Column header="Apartado"
-          ><template #body="{ data }">
-            <RouterLink
-              :to="{ name: 'layaway-detail', params: { id: data.id } }"
-              class="inline-action"
-              >{{ data.number }}</RouterLink
-            >
-          </template></Column
-        >
-        <Column field="customerName" header="Cliente" />
-        <Column header="Estado"
-          ><template #body="{ data }">
-            {{ layawayStatusLabels[data.status as keyof typeof layawayStatusLabels] }}
-            <strong v-if="data.overdue" class="activity-overdue">Vencido</strong>
-          </template></Column
-        >
-        <Column header="Vencimiento"
-          ><template #body="{ data }">{{
+        <Column header="Cliente y apartado">
+          <template #body="{ data }">
+            <div class="sale-document">
+              <RouterLink
+                :to="{ name: 'layaway-detail', params: { id: data.id } }"
+                :aria-label="'Ver apartado ' + data.number + ' de ' + data.customerName"
+                class="inline-action"
+                >{{ data.customerName }}</RouterLink
+              >
+              <small>{{ data.number }} · {{ timeLabel(data.createdAt) }}</small>
+              <small v-if="data.expiresAt" class="sale-list-compact"
+                >Vence {{ timeLabel(data.expiresAt) }}</small
+              >
+              <div class="sale-list-compact">
+                <LayawayStatus :status="data.status" :overdue="data.overdue" />
+              </div>
+            </div>
+          </template>
+        </Column>
+        <Column header="Estado" header-class="sale-list-wide" body-class="sale-list-wide">
+          <template #body="{ data }">
+            <LayawayStatus :status="data.status" :overdue="data.overdue" />
+          </template>
+        </Column>
+        <Column header="Vencimiento" header-class="sale-list-wide" body-class="sale-list-wide">
+          <template #body="{ data }">{{
             data.expiresAt ? timeLabel(data.expiresAt) : '—'
-          }}</template></Column
+          }}</template>
+        </Column>
+        <Column
+          header="Abonado"
+          header-class="table-number sale-list-wide"
+          body-class="table-number sale-list-wide"
         >
-        <Column header="Abonado"
-          ><template #body="{ data }">{{ formatMoney(data.paidUsd, 'USD') }}</template></Column
-        >
-        <Column header="Pendiente"
-          ><template #body="{ data }"
-            ><strong>{{ formatMoney(data.balanceUsd, 'USD') }}</strong></template
-          ></Column
-        >
-      </DataTable>
+          <template #body="{ data }">{{ formatMoney(data.paidUsd, 'USD') }}</template>
+        </Column>
+        <Column header="Pendiente" header-class="table-number" body-class="table-number">
+          <template #body="{ data }">
+            <strong
+              class="layaway-list-balance"
+              :class="{
+                'layaway-balance-open': data.status === 'ACTIVE' && data.balanceUsd !== '0.00',
+              }"
+            >
+              {{ formatMoney(data.balanceUsd, 'USD') }}
+            </strong>
+            <small class="sale-list-compact sale-list-amount-note"
+              >Abonado {{ formatMoney(data.paidUsd, 'USD') }}</small
+            >
+          </template>
+        </Column>
+      </ErpDataTable>
     </section>
   </AppShell>
 </template>

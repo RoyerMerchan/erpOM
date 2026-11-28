@@ -5,13 +5,21 @@ import Button from 'primevue/button';
 import Dialog from 'primevue/dialog';
 import InputText from 'primevue/inputtext';
 import Message from 'primevue/message';
-import Textarea from 'primevue/textarea';
+import FormTextarea from '../components/FormTextarea.vue';
+import FormFeedback from '../components/FormFeedback.vue';
+import FormLabel from '../components/FormLabel.vue';
 import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppShell from '../components/AppShell.vue';
 import PageHeading from '../components/PageHeading.vue';
-import { browserTimeZone, localDateInput } from '../master-data/field-types';
+import {
+  browserTimeZone,
+  fieldIssueMessages,
+  localDateInput,
+  inputCurrencyLabel,
+  timeLabel,
+} from '../master-data/field-types';
 import type { Field, FieldValue, FormValues } from '../master-data/field-types';
 import LookupSelect from '../master-data/LookupSelect.vue';
 import RecordFields from '../master-data/RecordFields.vue';
@@ -60,10 +68,30 @@ const restockLine = computed(() =>
   draft.groups[0]?.rows.find((line) => line.size === restock.value?.size),
 );
 const active = ref<'preview' | 'save' | 'quote'>();
+const purchaseErrors = ref<Record<string, string>>({});
+const purchaseExtras = ref<HTMLDetailsElement>();
 const currency = computed(() => (typeof draft.currencyCode === 'string' ? draft.currencyCode : ''));
+const appliedQuote = ref<{
+  currency: string;
+  documentAt: string;
+  unitsPerUsd: string;
+  effectiveAt: string;
+}>();
+const quoteHint = computed(() => {
+  const quote = appliedQuote.value;
+  if (
+    quote?.currency === currency.value &&
+    quote.documentAt === asDate(draft.documentAt) &&
+    quote.unitsPerUsd === draft.rate
+  ) {
+    return 'Tasa registrada desde ' + timeLabel(quote.effectiveAt);
+  }
+  return 'Introduce la tasa aplicada a esta compra.';
+});
 const supplierOpen = ref(false);
 const supplierSaving = ref(false);
 const supplierError = ref('');
+const supplierFieldErrors = ref<Record<string, string>>({});
 const supplierDraft = ref<FormValues>({});
 const contactFields: Field[] = [
   { key: 'name', label: 'Nombre', required: true, max: 160 },
@@ -145,18 +173,27 @@ async function loadRestock(variantId: string) {
 
 function validated(): PurchaseInput | undefined {
   error.value = '';
+  purchaseErrors.value = {};
   const parsed = purchaseInput.safeParse(payload.value);
   if (parsed.success) return parsed.data;
-  const issue = parsed.error.issues[0];
+  purchaseErrors.value = fieldIssueMessages(parsed.error.issues);
+  const { reference, freightOriginal, notes } = purchaseErrors.value;
+  if ((reference || freightOriginal || notes) && purchaseExtras.value) {
+    purchaseExtras.value.open = true;
+  }
+  const issue = parsed.error.issues.find(
+    ({ path }) =>
+      !path.length ||
+      path[0] === 'groups' ||
+      (path[0] === 'unitsPerUsd' && currency.value === 'USD'),
+  );
   if (issue?.path[0] === 'groups' && typeof issue.path[1] === 'number') {
     const group = issue.path[1];
     const index = issue.path[3];
     const size =
       typeof index === 'number' ? payload.value.groups[group]?.lines[index]?.size : undefined;
     error.value = 'Modelo ' + (group + 1) + (size ? ', talla ' + size : '') + '. ' + issue.message;
-  } else {
-    error.value = issue?.message ?? 'Revisa los datos de la compra.';
-  }
+  } else if (issue) error.value = issue.message;
 }
 
 async function calculate() {
@@ -187,8 +224,15 @@ async function useLatestQuote() {
   try {
     const quote = await getQuote(code, date);
     if (code !== currency.value || date !== asDate(draft.documentAt)) return;
-    if (quote) draft.rate = quote.unitsPerUsd;
-    else
+    if (quote) {
+      draft.rate = quote.unitsPerUsd;
+      appliedQuote.value = {
+        currency: code,
+        documentAt: date,
+        unitsPerUsd: quote.unitsPerUsd,
+        effectiveAt: quote.effectiveAt,
+      };
+    } else
       error.value = 'No hay una tasa registrada para esa fecha. Ingresa la tasa que vas a aplicar.';
   } catch (failure) {
     error.value = failureMessage(failure, 'No se pudo consultar la tasa.');
@@ -216,10 +260,14 @@ async function save() {
 
 function openSupplier() {
   supplierError.value = '';
+  supplierFieldErrors.value = {};
   supplierDraft.value = { name: '', document: '', phone: '', email: '' };
   supplierOpen.value = true;
 }
 async function addSupplier() {
+  if (supplierSaving.value) return;
+  supplierError.value = '';
+  supplierFieldErrors.value = {};
   const normalize = (key: string) => String(supplierDraft.value[key] ?? '').trim() || null;
   const parsed = contactInput.safeParse({
     name: normalize('name') ?? '',
@@ -230,10 +278,10 @@ async function addSupplier() {
     notes: null,
   });
   if (!parsed.success) {
-    supplierError.value = parsed.error.issues[0]?.message ?? 'Revisa el proveedor.';
+    supplierFieldErrors.value = fieldIssueMessages(parsed.error.issues);
+    supplierError.value = parsed.error.issues.find((issue) => !issue.path.length)?.message ?? '';
     return;
   }
-  if (supplierSaving.value) return;
   supplierSaving.value = true;
   try {
     const supplier = await saveRecord('suppliers', null, parsed.data);
@@ -278,175 +326,243 @@ onMounted(load);
       >{{ loadError }}
       <button type="button" class="inline-action" @click="load">Reintentar</button></Message
     >
-    <form v-else class="procurement-stack" novalidate @submit.prevent="save">
-      <section class="records-panel procurement-card" aria-labelledby="purchase-document">
-        <h2 id="purchase-document">Proveedor y moneda</h2>
-        <div class="record-fields procurement-fields">
-          <div class="record-field">
-            <label id="purchase-supplier-label" for="purchase-supplier">Proveedor</label>
-            <LookupSelect
-              id="purchase-supplier"
-              v-model="draft.supplierId"
-              labelled-by="purchase-supplier-label"
-              resource="suppliers"
-            />
-            <button
-              v-if="session.can('suppliers.create')"
-              type="button"
-              class="inline-action procurement-inline"
-              @click="openSupplier"
-            >
-              Crear proveedor
-            </button>
-          </div>
-          <div class="record-field">
-            <label for="purchase-date">Fecha del documento</label>
-            <InputText
-              id="purchase-date"
-              v-model="draft.documentAt"
-              type="datetime-local"
-              step="1"
-              fluid
-            />
-            <small class="record-hint">{{ browserTimeZone }}</small>
-          </div>
-          <div class="record-field">
-            <label id="purchase-currency-label" for="purchase-currency">Moneda de la compra</label>
-            <LookupSelect
-              id="purchase-currency"
-              v-model="draft.currencyCode"
-              labelled-by="purchase-currency-label"
-              resource="currencies"
-              @update:model-value="draft.rate = ''"
-            />
-          </div>
-          <div v-if="currency && currency !== 'USD'" class="record-field">
-            <label for="purchase-rate">1 USD = X {{ currency }}</label>
-            <InputText
-              id="purchase-rate"
-              v-model="draft.rate"
-              inputmode="decimal"
-              maxlength="31"
-              fluid
-            />
-            <small class="record-hint"
-              >Escribe cuántas unidades de {{ currency }} equivalen a un dólar en esta
-              compra.</small
-            >
-            <Button
-              type="button"
-              text
-              size="small"
-              label="Cargar tasa registrada"
-              class="procurement-inline"
-              :loading="active === 'quote'"
-              :disabled="Boolean(active)"
-              @click="useLatestQuote"
-            />
-          </div>
-        </div>
-        <details class="pos-section">
-          <summary>Factura, envío y notas</summary>
+    <form v-else class="purchase-entry-layout" novalidate @submit.prevent="save">
+      <div class="procurement-stack purchase-entry-fields">
+        <section class="records-panel procurement-card" aria-labelledby="purchase-document">
+          <h2 id="purchase-document">Proveedor y fecha</h2>
           <div class="record-fields procurement-fields">
             <div class="record-field">
-              <label for="purchase-reference">Factura o referencia</label>
-              <InputText id="purchase-reference" v-model="draft.reference" maxlength="120" fluid />
+              <FormLabel id="purchase-supplier-label" for="purchase-supplier" required
+                >Proveedor</FormLabel
+              >
+              <LookupSelect
+                id="purchase-supplier"
+                v-model="draft.supplierId"
+                labelled-by="purchase-supplier-label"
+                :described-by="purchaseErrors.supplierId ? 'purchase-supplier-error' : undefined"
+                :invalid="Boolean(purchaseErrors.supplierId)"
+                resource="suppliers"
+                required
+              />
+              <FormFeedback id="purchase-supplier-error" :error="purchaseErrors.supplierId" />
+              <button
+                v-if="session.can('suppliers.create')"
+                type="button"
+                class="inline-action procurement-inline"
+                @click="openSupplier"
+              >
+                Crear proveedor
+              </button>
             </div>
             <div class="record-field">
-              <label for="purchase-freight">Costo de envío en {{ currency }}</label
-              ><InputText
-                id="purchase-freight"
-                v-model="draft.freight"
+              <FormLabel for="purchase-date" required>Fecha del documento</FormLabel>
+              <InputText
+                id="purchase-date"
+                v-model="draft.documentAt"
+                type="datetime-local"
+                step="1"
+                aria-required="true"
+                aria-describedby="purchase-date-hint"
+                :invalid="Boolean(purchaseErrors.documentAt)"
+                fluid
+              />
+              <FormFeedback
+                id="purchase-date-hint"
+                :error="purchaseErrors.documentAt"
+                :hint="browserTimeZone"
+              />
+            </div>
+          </div>
+          <div class="purchase-form-section">
+            <h3>Moneda y tasa de cambio</h3>
+            <div class="record-fields procurement-fields">
+              <div class="record-field">
+                <FormLabel id="purchase-currency-label" for="purchase-currency" required
+                  >Moneda de la compra</FormLabel
+                >
+                <LookupSelect
+                  id="purchase-currency"
+                  v-model="draft.currencyCode"
+                  labelled-by="purchase-currency-label"
+                  :described-by="
+                    purchaseErrors.currencyCode ? 'purchase-currency-error' : undefined
+                  "
+                  :invalid="Boolean(purchaseErrors.currencyCode)"
+                  resource="currencies"
+                  required
+                  @update:model-value="draft.rate = ''"
+                />
+                <FormFeedback id="purchase-currency-error" :error="purchaseErrors.currencyCode" />
+              </div>
+              <div v-if="currency && currency !== 'USD'" class="record-field">
+                <FormLabel for="purchase-rate" required
+                  >1 USD = X {{ inputCurrencyLabel(currency) }}</FormLabel
+                >
+                <InputText
+                  id="purchase-rate"
+                  v-model="draft.rate"
+                  inputmode="decimal"
+                  maxlength="31"
+                  aria-required="true"
+                  aria-describedby="purchase-rate-hint"
+                  :invalid="Boolean(purchaseErrors.unitsPerUsd)"
+                  fluid
+                />
+                <FormFeedback
+                  id="purchase-rate-hint"
+                  :error="purchaseErrors.unitsPerUsd"
+                  :hint="quoteHint"
+                />
+                <Button
+                  type="button"
+                  text
+                  size="small"
+                  label="Cargar tasa registrada"
+                  class="procurement-inline"
+                  :loading="active === 'quote'"
+                  :disabled="Boolean(active)"
+                  @click="useLatestQuote"
+                />
+              </div>
+            </div>
+          </div>
+          <details ref="purchaseExtras" class="pos-section">
+            <summary>Factura, envío y notas</summary>
+            <div class="record-fields procurement-fields">
+              <div class="record-field">
+                <label for="purchase-reference">Factura o referencia</label>
+                <InputText
+                  id="purchase-reference"
+                  v-model="draft.reference"
+                  maxlength="120"
+                  :invalid="Boolean(purchaseErrors.reference)"
+                  :aria-describedby="
+                    purchaseErrors.reference ? 'purchase-reference-error' : undefined
+                  "
+                  fluid
+                />
+                <FormFeedback
+                  v-if="purchaseErrors.reference"
+                  id="purchase-reference-error"
+                  :error="purchaseErrors.reference"
+                />
+              </div>
+              <div class="record-field">
+                <label for="purchase-freight"
+                  >Costo de envío en {{ inputCurrencyLabel(currency) }}</label
+                ><InputText
+                  id="purchase-freight"
+                  v-model="draft.freight"
+                  inputmode="decimal"
+                  maxlength="25"
+                  aria-describedby="purchase-freight-hint"
+                  :invalid="Boolean(purchaseErrors.freightOriginal)"
+                  fluid
+                />
+                <FormFeedback
+                  id="purchase-freight-hint"
+                  :error="purchaseErrors.freightOriginal"
+                  hint="El costo de envío del proveedor se distribuye entre los pares."
+                />
+              </div>
+              <div class="record-field record-field-wide">
+                <label for="purchase-notes">Observaciones</label
+                ><FormTextarea
+                  id="purchase-notes"
+                  v-model="draft.notes"
+                  maxlength="2000"
+                  rows="2"
+                  :invalid="Boolean(purchaseErrors.notes)"
+                  :aria-describedby="purchaseErrors.notes ? 'purchase-notes-error' : undefined"
+                />
+                <FormFeedback
+                  v-if="purchaseErrors.notes"
+                  id="purchase-notes-error"
+                  :error="purchaseErrors.notes"
+                />
+              </div>
+            </div>
+          </details>
+        </section>
+        <section
+          v-if="restock && restockLine"
+          class="records-panel procurement-card"
+          aria-labelledby="restock-product"
+        >
+          <h2 id="restock-product">{{ restock.model.brand.name }} · {{ restock.model.name }}</h2>
+          <p class="record-hint">
+            Talla {{ restock.size }}<template v-if="restock.color"> · {{ restock.color }}</template>
+          </p>
+          <p class="record-hint inventory-product-code">{{ restock.sku }}</p>
+          <div class="record-fields procurement-fields">
+            <div class="record-field">
+              <label for="restock-quantity">Pares recibidos</label>
+              <InputText
+                id="restock-quantity"
+                v-model="restockLine.quantity"
+                inputmode="numeric"
+                maxlength="6"
+                fluid
+              />
+            </div>
+            <div class="record-field">
+              <label for="restock-cost">Costo por par en {{ inputCurrencyLabel(currency) }}</label>
+              <InputText
+                id="restock-cost"
+                v-model="restockLine.cost"
                 inputmode="decimal"
                 maxlength="25"
                 fluid
               />
-              <small class="record-hint"
-                >Incluye aquí el envío que te cobra el proveedor. Se reparte entre los pares.</small
-              >
             </div>
-            <div class="record-field record-field-wide">
-              <label for="purchase-notes">Observaciones</label
-              ><Textarea
-                id="purchase-notes"
-                v-model="draft.notes"
-                maxlength="2000"
-                rows="2"
+            <div class="record-field">
+              <label for="restock-price">Precio de venta en USD</label>
+              <InputText
+                id="restock-price"
+                v-model="restockLine.price"
+                :readonly="!session.can('variants.update')"
+                inputmode="decimal"
+                maxlength="19"
                 fluid
               />
+              <small class="record-hint">Se cargó el precio que ya tiene esta talla.</small>
             </div>
           </div>
-        </details>
-      </section>
-      <section
-        v-if="restock && restockLine"
-        class="records-panel procurement-card"
-        aria-labelledby="restock-product"
+        </section>
+        <template v-else>
+          <SizeMatrix
+            v-for="(group, index) in draft.groups"
+            :key="group.key"
+            :model-value="group"
+            :index="index"
+            :currency="currency"
+            @update:model-value="draft.groups[index] = $event"
+            :can-remove="draft.groups.length > 1"
+            :rates="preview?.lines"
+            @remove="draft.groups.splice(index, 1)"
+          />
+          <Button
+            v-if="draft.groups.length < 20"
+            type="button"
+            label="Agregar otro modelo"
+            icon="pi pi-plus"
+            outlined
+            class="procurement-inline"
+            @click="draft.groups.push(createGroup())"
+          />
+        </template>
+      </div>
+      <aside
+        class="records-panel procurement-card purchase-entry-summary"
+        aria-labelledby="purchase-preview"
       >
-        <h2 id="restock-product">{{ restock.model.brand.name }} · {{ restock.model.name }}</h2>
-        <p class="record-hint">
-          Talla {{ restock.size }}<template v-if="restock.color"> · {{ restock.color }}</template>
+        <h2 id="purchase-preview">Resumen de la entrada</h2>
+        <PurchaseTotals v-if="preview" :totals="preview" :currency="currency" aria-live="polite" />
+        <p v-else class="record-hint">
+          Calcula los importes para revisar el costo y la tasa aplicada.
         </p>
-        <div class="record-fields procurement-fields">
-          <div class="record-field">
-            <label for="restock-quantity">Pares recibidos</label>
-            <InputText
-              id="restock-quantity"
-              v-model="restockLine.quantity"
-              inputmode="numeric"
-              maxlength="6"
-              fluid
-            />
-          </div>
-          <div class="record-field">
-            <label for="restock-cost">Costo por par en {{ currency }}</label>
-            <InputText
-              id="restock-cost"
-              v-model="restockLine.cost"
-              inputmode="decimal"
-              maxlength="25"
-              fluid
-            />
-          </div>
-          <div class="record-field">
-            <label for="restock-price">Precio de venta en USD</label>
-            <InputText
-              id="restock-price"
-              v-model="restockLine.price"
-              :readonly="!session.can('variants.update')"
-              inputmode="decimal"
-              maxlength="19"
-              fluid
-            />
-            <small class="record-hint">Se cargó el precio que ya tiene esta talla.</small>
-          </div>
-        </div>
-      </section>
-      <template v-else>
-        <SizeMatrix
-          v-for="(group, index) in draft.groups"
-          :key="group.key"
-          :model-value="group"
-          :index="index"
-          :currency="currency"
-          @update:model-value="draft.groups[index] = $event"
-          :can-remove="draft.groups.length > 1"
-          :rates="preview?.lines"
-          @remove="draft.groups.splice(index, 1)"
-        />
-        <Button
-          v-if="draft.groups.length < 20"
-          type="button"
-          label="Agregar otro modelo"
-          icon="pi pi-plus"
-          outlined
-          class="procurement-inline"
-          @click="draft.groups.push(createGroup())"
-        />
-      </template>
-      <section class="records-panel procurement-card" aria-labelledby="purchase-preview">
-        <div class="procurement-title-line">
-          <h2 id="purchase-preview">Vista previa</h2>
+        <Message v-if="error" severity="error" class="procurement-feedback">{{ error }}</Message>
+        <div class="procurement-actions">
           <Button
             type="button"
             outlined
@@ -455,11 +571,6 @@ onMounted(load);
             :disabled="Boolean(active)"
             @click="calculate"
           />
-        </div>
-        <PurchaseTotals v-if="preview" :totals="preview" :currency="currency" aria-live="polite" />
-        <Message v-if="error" severity="error" class="procurement-feedback">{{ error }}</Message>
-        <p class="record-hint">Los pares se suman al inventario al confirmar la recepción.</p>
-        <div class="procurement-actions">
           <Button
             type="submit"
             :label="id ? 'Guardar borrador' : 'Continuar a recepción'"
@@ -468,30 +579,45 @@ onMounted(load);
             :disabled="Boolean(active)"
           />
         </div>
-      </section>
+        <p class="record-hint">La recepción suma los pares al inventario al confirmar.</p>
+      </aside>
     </form>
     <Dialog
       v-model:visible="supplierOpen"
       header="Nuevo proveedor"
       modal
       :draggable="false"
+      :closable="!supplierSaving"
+      :close-on-escape="!supplierSaving"
       class="record-dialog"
     >
-      <form class="record-form" novalidate @submit.prevent="addSupplier">
+      <form id="add-supplier-form" class="record-form" novalidate @submit.prevent="addSupplier">
         <RecordFields
           v-model="supplierDraft"
           :fields="contactFields"
+          :errors="supplierFieldErrors"
           :disabled="supplierSaving"
           prefix="purchase-new-supplier"
         />
         <Message v-if="supplierError" severity="error">{{ supplierError }}</Message>
+      </form>
+      <template #footer>
+        <Button
+          type="button"
+          label="Cancelar"
+          severity="secondary"
+          outlined
+          :disabled="supplierSaving"
+          @click="supplierOpen = false"
+        />
         <Button
           type="submit"
+          form="add-supplier-form"
           label="Crear proveedor"
-          class="procurement-inline"
           :loading="supplierSaving"
+          :disabled="supplierSaving"
         />
-      </form>
+      </template>
     </Dialog>
   </AppShell>
 </template>

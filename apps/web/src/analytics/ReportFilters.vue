@@ -7,17 +7,18 @@ import {
 import type { AnalyticsSection } from '@max-sport/shared';
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
-import { computed, useId } from 'vue';
+import { computed, ref, useId } from 'vue';
 import LookupSelect from '../master-data/LookupSelect.vue';
 import OperatorSelect from '../sales/OperatorSelect.vue';
 import { useSessionStore } from '../stores/session';
 import type { AnalyticsDraft } from './form';
 
-const props = defineProps<{ section?: AnalyticsSection; busy?: boolean }>();
+const props = defineProps<{ section?: AnalyticsSection; busy?: boolean; compact?: boolean }>();
 const model = defineModel<AnalyticsDraft>({ required: true });
 const emit = defineEmits<{ apply: []; clear: [] }>();
 const session = useSessionStore();
 const id = useId();
+const advancedOpen = ref(false);
 const sectionIs = (...sections: AnalyticsSection[]) =>
   !props.section || sections.includes(props.section);
 const product = computed(() => sectionIs('SALES', 'STOCK', 'PURCHASES', 'LAYAWAYS', 'RETURNS'));
@@ -43,10 +44,12 @@ const seller = computed({
 <template>
   <form
     class="sale-panel analytics-filters"
-    :aria-labelledby="id + '-title'"
+    :class="{ 'analytics-filters-compact': compact }"
+    :aria-labelledby="compact ? undefined : id + '-title'"
+    :aria-label="compact ? 'Filtros' : undefined"
     @submit.prevent="emit('apply')"
   >
-    <h2 :id="id + '-title'" class="analytics-filter-title">
+    <h2 v-if="!compact" :id="id + '-title'" class="analytics-filter-title">
       <i class="pi pi-sliders-h" aria-hidden="true" /> Filtros
     </h2>
     <div class="analytics-filters-line">
@@ -84,6 +87,17 @@ const seller = computed({
         </select>
       </div>
       <div class="sale-actions analytics-filter-action">
+        <Button
+          v-if="compact"
+          type="button"
+          label="Filtros avanzados"
+          icon="pi pi-sliders-h"
+          class="dashboard-advanced-toggle"
+          variant="outlined"
+          :aria-expanded="advancedOpen"
+          :aria-controls="id + '-advanced'"
+          @click="advancedOpen = !advancedOpen"
+        />
         <Button type="submit" label="Aplicar" icon="pi pi-filter" :loading="busy" />
         <Button
           type="button"
@@ -94,8 +108,13 @@ const seller = computed({
         />
       </div>
     </div>
-    <details class="analytics-extra">
-      <summary>Filtros avanzados</summary>
+    <component
+      :is="compact ? 'div' : 'details'"
+      v-show="!compact || advancedOpen"
+      :id="compact ? id + '-advanced' : undefined"
+      class="analytics-extra"
+    >
+      <summary v-if="!compact">Filtros avanzados</summary>
       <div class="finance-fields">
         <div v-if="people && session.can('sales.read.all')" class="field">
           <label :for="id + '-seller'">Vendedor</label>
@@ -197,6 +216,6 @@ const seller = computed({
           </select>
         </div>
       </div>
-    </details>
+    </component>
   </form>
 </template>

@@ -1,5 +1,6 @@
 export type FieldValue = string | number | boolean | null;
 export type FormValues = Record<string, FieldValue>;
+export const inputCurrencyLabel = (code: string) => (code === 'VES' ? 'Bs (VES)' : code);
 export type Option = { value: string | number; label: string };
 export type Lookup =
   'brands' | 'models' | 'suppliers' | 'accounts' | 'customers' | 'currencies' | 'roles';
@@ -20,6 +21,17 @@ export type Field = {
   defaultValue?: FieldValue;
   help?: string;
 };
+
+export function fieldIssueMessages(
+  issues: readonly { path: readonly PropertyKey[]; message: string }[],
+) {
+  const messages: Record<string, string> = {};
+  for (const issue of issues) {
+    const field = issue.path[0];
+    if (typeof field === 'string') messages[field] ??= issue.message;
+  }
+  return messages;
+}
 
 export function formPayload(fields: Field[], draft: FormValues) {
   return Object.fromEntries(

@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import Button from 'primevue/button';
 import Column from 'primevue/column';
-import DataTable from 'primevue/datatable';
-import InputText from 'primevue/inputtext';
-import Message from 'primevue/message';
+import ErpDataTable from '../components/ErpDataTable.vue';
 import { onMounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import PageHeading from '../components/PageHeading.vue';
+import TableSearch from '../components/TableSearch.vue';
 import SectionLinks from '../components/SectionLinks.vue';
 import { financeMoment } from '../finance/form';
 import { getFinanceDebts } from '../finance/service';
@@ -33,12 +32,15 @@ function search() {
   void request();
 }
 const moment = (value: string) => financeMoment(value, session.shop?.timezone ?? 'America/Caracas');
+function clearFilters() {
+  q.value = '';
+  search();
+}
 onMounted(() => void request());
 </script>
 
 <template>
   <AppShell>
-    <SectionLinks />
     <header class="module-heading">
       <div>
         <PageHeading :title="payables ? 'Cuentas por pagar' : 'Cuentas por cobrar'" />
@@ -51,6 +53,7 @@ onMounted(() => void request());
         </p>
       </div>
     </header>
+    <SectionLinks />
     <dl
       v-if="pending !== undefined && !error"
       class="finance-kpis finance-debt-kpi"
@@ -62,30 +65,28 @@ onMounted(() => void request());
       </div>
     </dl>
     <section class="records-panel" aria-label="Documentos con saldo">
-      <form class="records-toolbar" role="search" @submit.prevent="search">
+      <form class="records-toolbar table-toolbar" role="search" @submit.prevent="search">
         <div class="records-search">
-          <InputText
+          <TableSearch
             v-model="q"
             :placeholder="payables ? 'Proveedor o referencia' : 'Cliente o apartado'"
             :aria-label="payables ? 'Buscar proveedor o referencia' : 'Buscar cliente o apartado'"
             maxlength="120"
-            fluid
           />
-          <Button type="submit" label="Buscar" icon="pi pi-search" variant="outlined" />
+          <Button type="submit" label="Buscar" variant="outlined" />
         </div>
+        <Button label="Limpiar" type="button" severity="secondary" text @click="clearFilters" />
       </form>
-      <Message v-if="error" severity="error" class="records-message">
-        {{ error }}
-        <button type="button" class="inline-action" @click="request(page)">Reintentar</button>
-      </Message>
-      <DataTable
+      <ErpDataTable
+        empty-title="Sin documentos con saldo"
+        :error="error"
+        @retry="request(page)"
         :value="items"
         :loading="loading"
-        :aria-busy="loading"
         :rows="limit"
         :total-records="total"
         :first="(page - 1) * limit"
-        :paginator="total > limit"
+        :paginator="total > 0"
         :table-style="{ minWidth: '49rem' }"
         data-key="id"
         lazy
@@ -95,13 +96,6 @@ onMounted(() => void request());
         }"
         @page="request($event.page + 1)"
       >
-        <template #empty
-          ><p class="records-empty" role="status">
-            {{
-              loading ? 'Cargando documentos…' : 'No hay documentos con saldo para esta búsqueda.'
-            }}
-          </p></template
-        >
         <Column header="Documento"
           ><template #body="{ data }">
             <RouterLink
@@ -124,18 +118,18 @@ onMounted(() => void request());
             }}<strong v-if="data.overdue" class="activity-overdue">Vencido</strong>
           </template></Column
         >
-        <Column header="Total"
+        <Column header="Total" header-class="table-number" body-class="table-number"
           ><template #body="{ data }">{{ formatMoney(data.totalUsd, 'USD') }}</template></Column
         >
-        <Column header="Pagado"
+        <Column header="Pagado" header-class="table-number" body-class="table-number"
           ><template #body="{ data }">{{ formatMoney(data.paidUsd, 'USD') }}</template></Column
         >
-        <Column header="Saldo por liquidar"
+        <Column header="Saldo por liquidar" header-class="table-number" body-class="table-number"
           ><template #body="{ data }"
             ><strong>{{ formatMoney(data.balanceUsd, 'USD') }}</strong></template
           ></Column
         >
-      </DataTable>
+      </ErpDataTable>
     </section>
   </AppShell>
 </template>

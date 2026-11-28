@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { choose, createContact, login, staff } from './support';
+import { rateRecord } from '@max-sport/shared';
+import { choose, create, createContact, login, staff } from './support';
 
 test.use({ viewport: { width: 360, height: 800 }, hasTouch: true });
 
@@ -7,6 +8,16 @@ test('la navegación y la matriz de tallas caben a 360 px', async ({ page }, tes
   const user = await staff('ADMIN');
   await login(page, user);
   const supplier = await createContact(page.request, '/suppliers', 'Proveedor móvil ' + user.key);
+  await create(
+    page.request,
+    '/rates',
+    {
+      currencyCode: 'COP',
+      unitsPerUsd: '4000',
+      effectiveAt: new Date(Date.now() - 90_000).toISOString(),
+    },
+    rateRecord,
+  );
   const withoutOverflow = async (route: string) => {
     const overflow = () =>
       page.locator('html').evaluate((html) => html.scrollWidth - html.clientWidth);
@@ -23,17 +34,35 @@ test('la navegación y la matriz de tallas caben a 360 px', async ({ page }, tes
   await page.getByRole('button', { name: 'Abrir menú' }).press('Enter');
   const drawer = page.getByRole('dialog', { name: 'Menú' });
   await expect(drawer).toBeVisible();
-  await expect(page.locator('.mobile-header .brand-emblem')).toHaveAttribute(
+  await expect(drawer.locator('.brand-emblem img')).toHaveAttribute(
     'src',
-    /\/om-erp-favicon\.png$/,
+    /\/c3fc4a9b-dec5-473f-8fc9-866f44ff94a2\.jpg$/,
   );
   await expect(
-    drawer.getByRole('list', { name: 'Operación' }).getByRole('link', { name: 'Apartados' }),
+    drawer.getByRole('list', { name: 'Operaciones' }).getByRole('link', { name: 'Apartados' }),
   ).toBeVisible();
   await expect(drawer.getByRole('link', { name: 'Mi cuenta', exact: true })).toBeVisible();
   await expect(drawer.getByRole('button', { name: 'Cerrar sesión', exact: true })).toBeVisible();
+  await page.mouse.move(300, 300);
+  await page.screenshot({ path: testInfo.outputPath('menu-360.png') });
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  const menuButton = page.getByRole('button', { name: 'Abrir menú' });
+  await expect(menuButton).toBeFocused();
+  const profileButton = page.getByRole('button', { name: /^Perfil de / });
+  await profileButton.tap();
+  const profile = page.getByRole('menu', { name: 'Menú de perfil' });
+  await expect(profile.getByRole('menuitem', { name: 'Mi cuenta' })).toBeVisible();
+  await expect(
+    page.locator('#workspace-profile-menu').getByText('Administrador', { exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(profileButton).toBeFocused();
+  await menuButton.tap();
   await drawer.getByRole('link', { name: 'Reportes', exact: true }).click();
   await expect(drawer).not.toBeVisible();
+  await expect(page.getByRole('main')).toHaveCSS('padding-left', '16px');
+  await expect(page.getByRole('navigation', { name: 'Ubicación' })).toHaveText('Reportes');
   await expect(page.getByRole('heading', { name: 'Reportes', exact: true })).toBeVisible();
   await expect(page.getByText('Ventas netas', { exact: true }).first()).toBeVisible();
   const tooltip = page.getByRole('tooltip');
@@ -86,14 +115,44 @@ test('la navegación y la matriz de tallas caben a 360 px', async ({ page }, tes
   await expect(page.getByLabel('Factura o referencia')).toBeHidden();
   await page.getByText('Factura, envío y notas', { exact: true }).click();
   await expect(page.getByLabel('Factura o referencia')).toBeVisible();
+  const notes = page.getByLabel('Observaciones');
+  await notes.fill('Revisión de compra');
+  await expect(notes).toHaveAccessibleDescription('18 de 2000 caracteres');
+  expect(
+    await notes.evaluate((control) => control.getBoundingClientRect().height),
+  ).toBeGreaterThanOrEqual(90);
+  await expect(notes).toHaveCSS('resize', 'vertical');
+  await notes.clear();
   await page.getByText('Factura, envío y notas', { exact: true }).click();
+  await page.getByRole('button', { name: 'Crear proveedor' }).click();
+  const supplierEditor = page.getByRole('dialog', { name: 'Nuevo proveedor' });
+  await supplierEditor.getByRole('button', { name: 'Crear proveedor' }).click();
+  const supplierName = supplierEditor.getByLabel('Nombre', { exact: true });
+  await expect(supplierName).toHaveAttribute('aria-invalid', 'true');
+  await expect(supplierName).toBeFocused();
+  const dialogBounds = await supplierEditor.boundingBox();
+  expect(dialogBounds!.x).toBeGreaterThanOrEqual(0);
+  expect(dialogBounds!.x + dialogBounds!.width).toBeLessThanOrEqual(360);
+  await page.screenshot({ path: testInfo.outputPath('formulario-proveedor-360.png') });
+  await supplierEditor.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(supplierEditor).toBeHidden();
   await choose(page, page.getByLabel('Proveedor', { exact: true }), supplier.name, supplier.name);
   await choose(page, page.getByLabel('Moneda de la compra'), /^COP/);
-  await page.getByLabel('1 USD = X COP').fill('4000');
+  await page.getByRole('button', { name: 'Cargar tasa registrada' }).click();
+  const rate = page.getByLabel('1 USD = X COP');
+  await expect(rate).toHaveValue('4000');
+  await expect(rate).toHaveAccessibleDescription(/Tasa registrada desde/);
   await choose(page, page.getByLabel('Origen del modelo'), 'Crear modelo');
   await page.getByLabel('Nombre del modelo').fill('Legend móvil ' + user.key);
   await choose(page, page.getByLabel('Origen de la marca'), 'Crear marca');
   await page.getByLabel('Marca', { exact: true }).fill('Marca móvil ' + user.key);
+  const sizePicker = page.getByRole('group', { name: 'Tallas y cantidades' });
+  const sizeTable = page.getByRole('table', { name: 'Tallas seleccionadas' });
+  await expect(sizeTable).toHaveCount(0);
+  await page.getByRole('button', { name: 'Marcar todas', exact: true }).click();
+  await expect(sizePicker.getByRole('checkbox', { checked: true })).toHaveCount(17);
+  await page.getByRole('button', { name: 'Desmarcar todas', exact: true }).click();
+  await expect(sizeTable).toHaveCount(0);
   await page.getByRole('checkbox', { name: '38', exact: true }).check();
   await page.getByRole('checkbox', { name: '39', exact: true }).check();
   await page.getByLabel('Cantidad común').fill('2');
@@ -101,10 +160,18 @@ test('la navegación y la matriz de tallas caben a 360 px', async ({ page }, tes
   await page.getByLabel('Precio común en USD').fill('45');
   await page.getByRole('button', { name: 'Aplicar a marcadas' }).click();
   await page.getByLabel('Cantidad talla 39').fill('1');
+  await expect(sizeTable.getByRole('rowheader')).toHaveText(['38', '39']);
+  await expect(
+    sizePicker.getByRole('checkbox', { name: '39', exact: true }),
+  ).toHaveAccessibleDescription('1 a ingresar');
   await expect(page.getByLabel('Cantidad talla 38')).toHaveValue('2');
+  await sizePicker.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('selector-tallas-360.png') });
   await expect(page.getByLabel('Costo unitario talla 39')).toHaveValue('80000');
   await page.getByRole('button', { name: 'Calcular importes' }).click();
-  await expect(page.getByText('60,00 USD', { exact: true }).last()).toBeVisible();
+  const entrySummary = page.getByRole('complementary', { name: 'Resumen de la entrada' });
+  await expect(entrySummary.getByText('240.000 COP', { exact: true }).first()).toBeVisible();
+  await expect(entrySummary.getByText('60,00 USD', { exact: true })).toBeVisible();
   await page.getByLabel('Cantidad talla 38').scrollIntoViewIfNeeded();
   await withoutOverflow('/inventario/agregar');
   await page.screenshot({ path: testInfo.outputPath('matriz-360.png') });
@@ -116,6 +183,22 @@ test('la navegación y la matriz de tallas caben a 360 px', async ({ page }, tes
   await reception.getByRole('button', { name: 'Confirmar recepción' }).click();
   await expect(reception).not.toBeVisible();
   await expect(page.getByText('Confirmada', { exact: true })).toBeVisible();
+  await page.goto('/compras');
+  await page.getByRole('textbox', { name: 'Buscar proveedor o referencia' }).fill(supplier.name);
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  const purchasesTable = page.getByRole('region', { name: 'Tabla de compras' });
+  const currentPurchase = purchasesTable.getByRole('row').filter({ hasText: supplier.name });
+  await expect(page.locator('.purchase-list-table')).toHaveAttribute('aria-busy', 'false');
+  const listedCost = currentPurchase.getByRole('cell', { name: /240\.000 COP/ });
+  await expect(listedCost.getByText('240.000 COP', { exact: true })).toBeVisible();
+  await expect(listedCost.getByText('60,00 USD', { exact: true })).toBeVisible();
+  await expect(currentPurchase.getByText('3 pares · COP', { exact: true })).toBeVisible();
+  await expect
+    .poll(() => purchasesTable.evaluate((region) => region.scrollWidth - region.clientWidth))
+    .toBeLessThanOrEqual(1);
+  await expect(page.locator('.purchase-list-table .p-datatable-mask')).toBeHidden();
+  await page.screenshot({ path: testInfo.outputPath('compras-360.png') });
+
   await page.goto('/inventario');
   await page.getByRole('textbox', { name: 'Buscar por SKU, marca o modelo' }).fill(user.key);
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
@@ -126,6 +209,15 @@ test('la navegación y la matriz de tallas caben a 360 px', async ({ page }, tes
     'Disponibles',
     'Precio',
   ]);
+  for (const name of ['Talla', 'Disponibles']) {
+    const heading = stockTable
+      .getByRole('columnheader', { name, exact: true })
+      .locator('.p-datatable-column-title');
+    expect(
+      await heading.evaluate((label) => label.getBoundingClientRect().height),
+      'Encabezado de inventario ' + name,
+    ).toBeLessThanOrEqual(20);
+  }
   await expect
     .poll(() => stockTable.evaluate((region) => region.scrollWidth - region.clientWidth))
     .toBeLessThanOrEqual(1);
@@ -136,8 +228,9 @@ test('la navegación y la matriz de tallas caben a 360 px', async ({ page }, tes
     ['39', '1'],
   ] as const) {
     const row = received.filter({ has: page.getByRole('cell', { name: size, exact: true }) });
-    await expect(row.getByRole('cell').nth(2)).toHaveText(quantity);
+    await expect(row.locator('.inventory-stock-value')).toHaveText(quantity);
   }
+  await expect(page.locator('.inventory-table .p-datatable-mask')).toBeHidden();
   await page.screenshot({ path: testInfo.outputPath('existencias-360.png') });
   await received.getByRole('button', { name: /Ver detalle de .*talla 38/ }).click();
   const stockDetails = page.getByRole('dialog', { name: 'Detalle de existencias' });
@@ -150,12 +243,17 @@ test('la navegación y la matriz de tallas caben a 360 px', async ({ page }, tes
 
   const customer = await createContact(page.request, '/customers', 'Cliente móvil ' + user.key);
   await page.goto('/apartados/nuevo');
-  await choose(page, page.getByLabel('Cliente', { exact: true }), customer.name, customer.name);
+  const location = page.getByRole('navigation', { name: 'Ubicación' });
+  await expect(location.locator('[aria-current="page"]')).toHaveText('Nuevo apartado');
+  await expect(location.locator('.workspace-parent')).toBeHidden();
   await page.getByLabel('Modelo, marca o SKU').fill(user.key);
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
-  await page
-    .getByRole('button', { name: 'Agregar Legend móvil ' + user.key + ', talla 38' })
-    .click();
+  const selectedSize = page.getByRole('button', {
+    name: 'Agregar Legend móvil ' + user.key + ', talla 38',
+  });
+  await expect(selectedSize).toBeVisible();
+  await choose(page, page.getByLabel('Cliente', { exact: true }), customer.name, customer.name);
+  await selectedSize.click();
   let submitted: unknown;
   let savedId: string | undefined;
   await page.route('**/api/v1/layaways', async (route) => {
@@ -174,6 +272,24 @@ test('la navegación y la matriz de tallas caben a 360 px', async ({ page }, tes
   await page.getByRole('button', { name: 'Comprobar reserva' }).click();
   await expect(page).toHaveURL(new RegExp(`/apartados/${savedId}$`));
   await page.unroute('**/api/v1/layaways');
+  await expect(page.getByText('Saldo pendiente', { exact: true }).locator('..')).toContainText(
+    '45,00 USD',
+  );
+  await expect(page.getByRole('list', { name: 'Productos apartados' })).toContainText('Talla 38');
+  await withoutOverflow('/apartados/detalle');
+  await page.goto('/apartados');
+  const layawayTable = page
+    .locator('.sale-responsive-table')
+    .getByRole('region', { name: 'Listado de apartados' });
+  const savedRow = layawayTable.getByRole('row').filter({ hasText: customer.name });
+  await expect(savedRow.getByText(customer.name, { exact: true })).toBeVisible();
+  await expect(
+    savedRow.getByText('Activo', { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
+  await expect
+    .poll(() => layawayTable.evaluate((region) => region.scrollWidth - region.clientWidth))
+    .toBeLessThanOrEqual(1);
+  await page.screenshot({ path: testInfo.outputPath('apartados-con-saldo-360.png') });
 
   for (const [route, title] of [
     ['/inventario', 'Existencias'],

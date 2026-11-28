@@ -2,24 +2,6 @@
   min-width: 0;
 }
 
-.analytics-hero {
-  --context-help-color: #e2edff;
-  --context-help-highlight: #ffffff26;
-  min-width: 0;
-  padding: clamp(1.15rem, 3vw, 2rem);
-  border: 1px solid #254684;
-  border-radius: 1.25rem;
-  color: #fff;
-  background:
-    radial-gradient(ellipse at 95% 0, #447bef70, transparent 65%),
-    linear-gradient(112deg, #14233f 10%, #214491);
-  box-shadow: 0 0.6rem 1.6rem #162a531b;
-}
-
-.analytics-hero h1 {
-  color: inherit;
-}
-
 .analytics-periods {
   display: flex;
   flex-wrap: wrap;
@@ -43,32 +25,6 @@
   font-size: 0.85rem;
   font-weight: 650;
   overflow-wrap: anywhere;
-}
-
-.analytics-hero .analytics-periods dt {
-  color: #c9d8f9;
-}
-
-.analytics-hero .analytics-periods dd {
-  color: #fff;
-}
-
-.analytics-hero .analytics-hero-link.p-button {
-  align-self: flex-start;
-  gap: 0.55rem;
-  border-color: #fff;
-  background: #fff;
-  color: #1b3f82;
-  font-weight: 690;
-}
-
-.analytics-hero .analytics-hero-link.p-button:hover {
-  background: #e9f0ff;
-}
-
-.analytics-hero .analytics-hero-link.p-button:focus-visible {
-  outline: 2px solid #bdceff;
-  outline-offset: 3px;
 }
 
 .analytics-filters,
@@ -246,12 +202,6 @@
   font-size: 0.78rem;
 }
 
-.analytics-overview .analytics-metric:first-child {
-  border-color: #244783;
-  color: white;
-  background: linear-gradient(135deg, #193565, #224d9d);
-}
-
 .analytics-metric dt {
   display: flex;
   align-items: center;
@@ -272,16 +222,6 @@
   background: #edf3ff;
   color: #2d58b7;
   font-size: 0.78rem;
-}
-
-.analytics-overview .analytics-metric:first-child dt,
-.analytics-overview .analytics-metric:first-child .analytics-comparison {
-  color: #d7e3ff;
-}
-
-.analytics-overview .analytics-metric:first-child .analytics-metric-icon {
-  background: #ffffff21;
-  color: #fff;
 }
 
 .analytics-metric dd {
@@ -310,13 +250,6 @@
   color: var(--muted);
   font-size: 0.78rem;
   font-weight: 500;
-}
-
-.analytics-two-up {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
-  align-items: start;
-  gap: 1rem;
 }
 
 .analytics-table-panel,
@@ -548,17 +481,9 @@
 }
 
 @media (max-width: 500px) {
-  .analytics-hero .analytics-hero-link.p-button {
-    min-height: 2.65rem;
-  }
-
   .analytics-metrics {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.25rem), 1fr));
     gap: 0.65rem;
-  }
-
-  .analytics-overview .analytics-metric:first-child {
-    grid-column: 1 / -1;
   }
 
   .analytics-metric {

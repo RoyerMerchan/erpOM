@@ -7,7 +7,7 @@ import { correctionLabel } from '../after-sale/form';
 import AppShell from '../components/AppShell.vue';
 import PageHeading from '../components/PageHeading.vue';
 import SectionLinks from '../components/SectionLinks.vue';
-import { timeLabel } from '../master-data/field-types';
+import { inputCurrencyLabel, timeLabel } from '../master-data/field-types';
 import { failureMessage, formatMoney } from '../purchasing/form';
 import { getSale } from '../sales/service';
 import { useSessionStore } from '../stores/session';
@@ -176,6 +176,34 @@ onMounted(() => void load());
       </article>
 
       <div class="sale-detail-aside sale-screen-only">
+        <section class="sale-panel" aria-labelledby="sale-payment-detail">
+          <h2 id="sale-payment-detail">Movimientos por cuenta</h2>
+          <p v-if="!sale.tenders.length" class="sale-muted">
+            {{
+              sale.exchangeCreditUsd !== null
+                ? 'El crédito cubrió el importe del reemplazo.'
+                : 'El total de esta venta fue cero.'
+            }}
+          </p>
+          <ul v-else class="sale-detail-list">
+            <li v-for="(tender, index) in sale.tenders" :key="index">
+              <div>
+                <strong>{{ tenderLabels[tender.kind] }} · {{ tender.accountName }}</strong>
+                <span v-if="tender.currencyCode !== 'USD'">
+                  {{ formatMoney(tender.amountOriginal, inputCurrencyLabel(tender.currencyCode)) }}
+                </span>
+                <span v-if="tender.currencyCode !== 'USD'"
+                  >1 USD equivale a
+                  {{
+                    formatMoney(tender.unitsPerUsd, inputCurrencyLabel(tender.currencyCode))
+                  }}</span
+                >
+                <span v-if="tender.reference">Referencia {{ tender.reference }}</span>
+              </div>
+              <strong>{{ formatMoney(tender.amountUsd, 'USD') }}</strong>
+            </li>
+          </ul>
+        </section>
         <section
           v-if="
             sale.corrections.length ||
@@ -236,28 +264,6 @@ onMounted(() => void load());
             :to="{ name: 'return-new', params: { saleId: sale.id } }"
             ><i class="pi pi-replay" aria-hidden="true" /> Cambio o devolución</RouterLink
           >
-        </section>
-        <section class="sale-panel" aria-labelledby="sale-payment-detail">
-          <h2 id="sale-payment-detail">Movimientos por cuenta</h2>
-          <p v-if="!sale.tenders.length" class="sale-muted">
-            {{
-              sale.exchangeCreditUsd !== null
-                ? 'El crédito cubrió el importe del reemplazo.'
-                : 'El total de esta venta fue cero.'
-            }}
-          </p>
-          <ul v-else class="sale-detail-list">
-            <li v-for="(tender, index) in sale.tenders" :key="index">
-              <div>
-                <strong>{{ tenderLabels[tender.kind] }} · {{ tender.accountName }}</strong>
-                <span v-if="tender.currencyCode !== 'USD'"
-                  >1 USD equivale a {{ formatMoney(tender.unitsPerUsd, tender.currencyCode) }}</span
-                >
-                <span v-if="tender.reference">Referencia {{ tender.reference }}</span>
-              </div>
-              <strong>{{ formatMoney(tender.amountUsd, 'USD') }}</strong>
-            </li>
-          </ul>
         </section>
         <section
           v-if="sale.discounts.length"

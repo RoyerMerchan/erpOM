@@ -1,10 +1,5 @@
 <script setup lang="ts">
-import {
-  closeLayawayInput,
-  depositLayawayInput,
-  layawayRefundLabels,
-  layawayStatusLabels,
-} from '@max-sport/shared';
+import { closeLayawayInput, depositLayawayInput, layawayRefundLabels } from '@max-sport/shared';
 import type { LayawayDetail } from '@max-sport/shared';
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
@@ -14,9 +9,10 @@ import { computed, onMounted, ref } from 'vue';
 import { paymentInputs } from '../after-sale/form';
 import { closeLayaway, deliverLayaway, getLayaway, payLayaway } from '../after-sale/service';
 import TenderList from '../after-sale/TenderList.vue';
+import LayawayStatus from '../after-sale/LayawayStatus.vue';
 import AppShell from '../components/AppShell.vue';
 import PageHeading from '../components/PageHeading.vue';
-import { timeLabel } from '../master-data/field-types';
+import { inputCurrencyLabel, timeLabel } from '../master-data/field-types';
 import { failureMessage, formatMoney, operationKey } from '../purchasing/form';
 import { tenderDraft } from '../sales/form';
 import { useSessionStore } from '../stores/session';
@@ -140,11 +136,11 @@ onMounted(() => void load());
       <button type="button" class="inline-action" @click="load">Actualizar apartado</button>
     </Message>
     <p v-if="loading" class="sale-muted" role="status">Cargando apartado…</p>
-    <div v-if="record" class="sale-detail-layout">
+    <div v-if="record" class="sale-detail-layout layaway-detail">
       <section class="sale-panel activity-stack" aria-labelledby="layaway-summary">
         <header class="sale-panel-header">
           <h2 id="layaway-summary">{{ record.customerName }}</h2>
-          <span class="sale-count">{{ layawayStatusLabels[record.status] }}</span>
+          <LayawayStatus :status="record.status" :overdue="record.overdue" />
         </header>
         <dl class="sale-meta">
           <div>
@@ -163,16 +159,14 @@ onMounted(() => void load());
         <Message v-if="record.overdue" severity="warn"
           >Vencido. El cierre libera las tallas reservadas.</Message
         >
-        <ul class="sale-receipt-items" aria-label="Tallas del apartado">
-          <li v-for="item in record.items" :key="item.id">
-            <div>
-              <strong>{{ item.brandName }} {{ item.modelName }}</strong>
-              <span>{{ item.quantity }} × talla {{ item.size }} · {{ item.sku }}</span>
-            </div>
-            <strong>{{ formatMoney(item.totalUsd, 'USD') }}</strong>
-          </li>
-        </ul>
-        <dl class="activity-summary">
+        <dl class="activity-summary layaway-balance-summary">
+          <div
+            class="layaway-balance"
+            :class="{ 'layaway-balance-open': open && record.balanceUsd !== '0.00' }"
+          >
+            <dt>Saldo pendiente</dt>
+            <dd>{{ formatMoney(record.balanceUsd, 'USD') }}</dd>
+          </div>
           <div>
             <dt>Total acordado</dt>
             <dd>{{ formatMoney(record.totalUsd, 'USD') }}</dd>
@@ -180,12 +174,6 @@ onMounted(() => void load());
           <div>
             <dt>Anticipos recibidos</dt>
             <dd>{{ formatMoney(record.paidUsd, 'USD') }}</dd>
-          </div>
-          <div>
-            <dt>Saldo pendiente</dt>
-            <dd>
-              <strong>{{ formatMoney(record.balanceUsd, 'USD') }}</strong>
-            </dd>
           </div>
           <div v-if="record.refundedUsd !== '0.00'">
             <dt>Reembolsado</dt>
@@ -195,11 +183,27 @@ onMounted(() => void load());
             <dt>Retenido</dt>
             <dd>{{ formatMoney(record.retainedUsd, 'USD') }}</dd>
           </div>
-          <div>
-            <dt>Política de cancelación</dt>
-            <dd>{{ layawayRefundLabels[record.refundPolicy] }}</dd>
-          </div>
         </dl>
+        <h3 id="layaway-products">Productos apartados</h3>
+        <ul class="sale-detail-list layaway-items" aria-labelledby="layaway-products">
+          <li v-for="item in record.items" :key="item.id">
+            <div>
+              <strong>{{ item.modelName }}</strong>
+              <span
+                >{{ item.brandName
+                }}<template v-if="item.color"> · {{ item.color }}</template></span
+              >
+              <span>Talla {{ item.size }} · {{ item.sku }}</span>
+            </div>
+            <div class="layaway-line-money">
+              <strong>{{ formatMoney(item.totalUsd, 'USD') }}</strong>
+              <span>{{ item.quantity }} × {{ formatMoney(item.unitPriceUsd, 'USD') }}</span>
+            </div>
+          </li>
+        </ul>
+        <p class="sale-muted">
+          Política de cancelación. {{ layawayRefundLabels[record.refundPolicy] }}
+        </p>
         <p v-if="record.notes" class="sale-notes">{{ record.notes }}</p>
       </section>
 
@@ -211,25 +215,28 @@ onMounted(() => void load());
         >
           <h2 id="layaway-payment">Registrar abono</h2>
           <form class="activity-stack" @submit.prevent="registerPayment">
-            <TenderList v-model="payments" label="Abono" />
-            <Button type="submit" label="Guardar abono" icon="pi pi-wallet" :loading="saving" />
+            <TenderList v-model="payments" label="Abono" show-method />
+            <Button
+              type="submit"
+              label="Guardar abono"
+              icon="pi pi-wallet"
+              class="sale-primary"
+              :loading="saving"
+            />
           </form>
         </section>
         <Button
           v-if="record.status === 'PAID' && !record.overdue && session.can('layaways.deliver')"
           label="Confirmar entrega"
           icon="pi pi-check"
+          class="sale-primary"
           :loading="saving"
           @click="deliver"
         />
-        <section
-          v-if="open && session.can('layaways.cancel')"
-          class="sale-panel activity-stack"
-          aria-labelledby="layaway-close"
-        >
-          <h2 id="layaway-close">
+        <details v-if="open && session.can('layaways.cancel')" class="sale-panel layaway-close">
+          <summary>
             {{ record.overdue ? 'Cerrar vencimiento' : 'Cancelar apartado' }}
-          </h2>
+          </summary>
           <form class="activity-stack" @submit.prevent="close">
             <div class="field">
               <label for="layaway-close-reason">Motivo</label>
@@ -249,7 +256,7 @@ onMounted(() => void load());
               :label="record.overdue ? 'Cerrar vencimiento' : 'Cancelar apartado'"
             />
           </form>
-        </section>
+        </details>
         <section class="sale-panel activity-stack" aria-labelledby="layaway-history">
           <h2 id="layaway-history">Historial</h2>
           <ul class="sale-detail-list">
@@ -266,10 +273,19 @@ onMounted(() => void load());
                         {{ payment.accountName }}</strong
                       >
                       <span
-                        >{{ formatMoney(payment.amountOriginal, payment.currencyCode)
+                        >{{
+                          formatMoney(
+                            payment.amountOriginal,
+                            inputCurrencyLabel(payment.currencyCode),
+                          )
                         }}<template v-if="payment.currencyCode !== 'USD'">
                           · 1 USD equivale a
-                          {{ formatMoney(payment.unitsPerUsd, payment.currencyCode) }}</template
+                          {{
+                            formatMoney(
+                              payment.unitsPerUsd,
+                              inputCurrencyLabel(payment.currencyCode),
+                            )
+                          }}</template
                         ></span
                       >
                       <span v-if="payment.reference">Referencia {{ payment.reference }}</span>

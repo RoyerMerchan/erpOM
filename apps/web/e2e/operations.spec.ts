@@ -23,6 +23,7 @@ import {
 } from '@max-sport/shared';
 import { calendarDate } from '../../api/dist/finance/calendar.js';
 import { decimal } from '../../api/dist/purchasing/money.js';
+import { formatValue } from '../src/analytics/form';
 import {
   choose,
   create,
@@ -38,7 +39,7 @@ import {
 test('concilia una compra COP, una venta mixta, un apartado y una devolución', async ({
   page,
   browser,
-}) => {
+}, testInfo) => {
   const administrator = await staff('ADMIN');
   const key = administrator.key;
   const model = 'Legend QA ' + key;
@@ -151,6 +152,21 @@ test('concilia una compra COP, una venta mixta, un apartado y una devolución', 
   expect(historical.financial).toMatchObject({ totalUsd: '307.00', unitsPerUsd: '4000' });
 
   await page.goto('/ventas/pos');
+  const catalog = page.getByRole('region', { name: 'Productos disponibles' });
+  const checkout = page.getByRole('region', { name: 'Carrito' });
+  await expect(checkout.getByLabel('Cliente', { exact: true })).toBeVisible();
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect
+    .poll(async () => {
+      const [productsBox, checkoutBox] = await Promise.all([
+        catalog.boundingBox(),
+        checkout.boundingBox(),
+      ]);
+      return !!productsBox && !!checkoutBox && checkoutBox.x >= productsBox.x + productsBox.width;
+    })
+    .toBe(true);
+  await page.setViewportSize(viewport);
   await page.getByLabel('Modelo, marca o SKU').fill(model);
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
   for (const size of [38, 40]) {
@@ -158,6 +174,21 @@ test('concilia una compra COP, una venta mixta, un apartado y una devolución', 
       .getByRole('button', { name: 'Agregar ' + model + ', talla ' + size, exact: true })
       .click();
   }
+  const firstLine = checkout.locator('.pos-line').first();
+  await firstLine.getByLabel('Cantidad', { exact: true }).fill('2');
+  await expect(
+    checkout.getByText('Subtotal estimado', { exact: true }).locator('..'),
+  ).toContainText('145,00 USD');
+  await firstLine.getByLabel('Cantidad', { exact: true }).fill('1');
+  await page.getByRole('button', { name: 'Crear cliente', exact: true }).click();
+  const customerEditor = page.getByRole('dialog', { name: 'Crear cliente' });
+  await customerEditor.getByRole('button', { name: 'Guardar y seleccionar' }).click();
+  await expect(customerEditor.getByLabel('Nombre', { exact: true })).toHaveAccessibleDescription(
+    'Ingresa el nombre del cliente.',
+  );
+  await customerEditor.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(customerEditor).toBeHidden();
+  await choose(page, checkout.getByLabel('Cliente', { exact: true }), customer.name, customer.name);
   const discounted = page
     .locator('article')
     .filter({ has: page.getByRole('button', { name: 'Quitar ' + model + ', talla 40' }) });
@@ -171,20 +202,54 @@ test('concilia una compra COP, una venta mixta, un apartado y una devolución', 
   await tender(0).getByLabel('1 USD equivale a COP').fill('4000');
   await page.getByRole('button', { name: 'Agregar cobro' }).click();
   await choose(page, tender(1).getByLabel('Cuenta de cobro'), ves.name, ves.name);
-  await tender(1).getByLabel('Importe en VES').fill('2000');
-  await tender(1).getByLabel('1 USD equivale a VES').fill('40');
+  await tender(1).getByLabel('Importe en Bs (VES)').fill('2000');
+  await tender(1).getByLabel('1 USD equivale a Bs (VES)').fill('40');
   await page.getByRole('button', { name: 'Calcular venta' }).click();
   const quotedTotal = page.getByText('Total de la venta', { exact: true });
   await expect(quotedTotal).toBeVisible();
-  await tender(1).getByLabel('Importe en VES').fill('1600');
+  await expect(quotedTotal.locator('..')).toContainText('90,00 USD');
+  const copSummary = tender(0).locator('.tender-cashier-summary');
+  const vesSummary = tender(1).locator('.tender-cashier-summary');
+  await expect(copSummary).toContainText('Banco');
+  await expect(copSummary).toContainText('40,00 USD');
+  await expect(vesSummary).toContainText('Pago móvil');
+  await expect(vesSummary).toContainText('50,00 USD');
+  await expect(checkout.getByText('Descuentos', { exact: true }).locator('..')).toContainText(
+    '10,00 USD',
+  );
+  await quotedTotal.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('pos-cobro-escritorio.png') });
+  await tender(1).getByLabel('Importe en Bs (VES)').fill('1600');
   await expect(quotedTotal).toBeHidden();
+  await expect(copSummary.getByText('Equivalente en USD')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Confirmar venta' })).toBeDisabled();
   await page.getByRole('button', { name: 'Calcular venta' }).click();
   await expect(page.getByText('Falta cobrar', { exact: true }).locator('..')).toContainText(
     '10,00 USD',
   );
-  await tender(1).getByLabel('Importe en VES').fill('2000');
+  await tender(1).getByLabel('Importe en Bs (VES)').fill('2400');
   await page.getByRole('button', { name: 'Calcular venta' }).click();
+  await expect(checkout.getByText('Vuelto necesario', { exact: true }).locator('..')).toContainText(
+    '10,00 USD',
+  );
+  await page.getByRole('button', { name: 'Registrar vuelto' }).click();
+  await choose(page, tender(2).getByLabel('Cuenta de efectivo'), usd.name, usd.name);
+  await tender(2).getByLabel('Importe en USD').fill('10');
+  await page.getByRole('button', { name: 'Calcular venta' }).click();
+  await expect(checkout.getByText('Vuelto ingresado', { exact: true }).locator('..')).toContainText(
+    '10,00 USD',
+  );
+  await expect(page.getByRole('button', { name: 'Confirmar venta' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Quitar vuelto' }).click();
+  await tender(1).getByLabel('Importe en Bs (VES)').fill('2000');
+  await page.getByRole('button', { name: 'Calcular venta' }).click();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expect(catalog.getByRole('link', { name: /Ver carrito/ })).toBeVisible();
+  const horizontalOverflow = () =>
+    page.locator('html').evaluate((root) => root.scrollWidth - root.clientWidth);
+  await expect.poll(horizontalOverflow).toBeLessThanOrEqual(1);
+  await quotedTotal.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('pos-cobro-360.png') });
   await page.getByRole('button', { name: 'Confirmar venta' }).click();
   const completed = responseAt(page, '/sales');
   await page
@@ -193,12 +258,21 @@ test('concilia una compra COP, una venta mixta, un apartado y una devolución', 
     .click();
   const confirmation = await completed;
   const sale = await parse(confirmation, saleDetailSchema, 201);
+  expect(sale.customerName).toBe(customer.name);
   expect(sale).toMatchObject({ totalUsd: '90.00', cogsUsd: '41.00', grossProfitUsd: '49.00' });
   expect(sale.tenders.map(({ currencyCode, amountUsd }) => [currencyCode, amountUsd])).toEqual([
     ['COP', '40.00'],
     ['VES', '50.00'],
   ]);
   await expect(page).toHaveURL(new RegExp('/ventas/' + sale.id + '$'));
+  await expect.poll(horizontalOverflow).toBeLessThanOrEqual(1);
+  await page.goto('/ventas');
+  const history = page.getByRole('region', { name: 'Historial de ventas' });
+  await expect(history.getByRole('link', { name: sale.receiptNumber })).toBeVisible();
+  await expect
+    .poll(() => history.evaluate((region) => region.scrollWidth - region.clientWidth))
+    .toBeLessThanOrEqual(1);
+  await page.setViewportSize(viewport);
   const exactRetry = await create(
     api,
     '/sales',
@@ -228,25 +302,35 @@ test('concilia una compra COP, una venta mixta, un apartado y una devolución', 
     (await read(api, '/finance/report', financeReportSchema, range)).recognition.salesCount,
   ).toBe(initial.recognition.salesCount + 1);
   const layawayPath = '/layaways/' + layaway.id;
-  const settled = await create(
-    api,
-    layawayPath + '/payments',
-    {
-      operationId: randomUUID(),
-      payments: [{ accountId: cop.id, amountOriginal: '160000', unitsPerUsd: '4000' }],
-    },
-    layawayDetail,
-    200,
+  await page.goto(layawayPath);
+  await expect(page.getByText('Saldo pendiente', { exact: true }).locator('..')).toContainText(
+    '40,00 USD',
   );
+  await expect(page.getByText('Anticipos recibidos', { exact: true }).locator('..')).toContainText(
+    '10,00 USD',
+  );
+  const paymentForm = page.getByRole('region', { name: 'Registrar abono' });
+  await choose(page, paymentForm.getByLabel('Cuenta de cobro'), cop.name, cop.name);
+  await paymentForm.getByLabel('Importe en COP').fill('160000');
+  await paymentForm.getByLabel('1 USD equivale a COP').fill('4000');
+  const settlementResponse = responseAt(page, layawayPath + '/payments');
+  await paymentForm.getByRole('button', { name: 'Guardar abono' }).click();
+  const settled = await parse(await settlementResponse, layawayDetail, 200);
   expect(settled.status).toBe('PAID');
-  const delivered = await create(
-    api,
-    layawayPath + '/deliver',
-    { operationId: randomUUID() },
-    layawayDetail,
-    200,
+  await expect(page.getByText('Pagado, pendiente de entrega', { exact: true })).toBeVisible();
+  await expect(page.getByText('Saldo pendiente', { exact: true }).locator('..')).toContainText(
+    '0,00 USD',
   );
+  await page.screenshot({ path: testInfo.outputPath('apartado-pagado.png') });
+  await page.getByRole('button', { name: 'Confirmar entrega' }).click();
+  const deliveryResponse = responseAt(page, layawayPath + '/deliver');
+  await page
+    .getByRole('alertdialog', { name: 'Entregar apartado' })
+    .getByRole('button', { name: 'Entregar', exact: true })
+    .click();
+  const delivered = await parse(await deliveryResponse, layawayDetail, 200);
   expect(delivered.status).toBe('DELIVERED');
+  await expect(page.getByRole('link', { name: 'Ver comprobante' })).toBeVisible();
   const relatedSale = await read(api, '/sales/' + delivered.saleId, saleDetailSchema);
   expect(relatedSale.tenders.map(({ kind, amountUsd }) => [kind, amountUsd])).toEqual([
     ['ADVANCE', '10.00'],
@@ -329,6 +413,75 @@ test('concilia una compra COP, una venta mixta, un apartado y una devolución', 
     expect(audit.items.some((event) => event.entityId === id)).toBe(true);
   }
 
+  const dashboardFilter = { ...range, interval: 'DAY' };
+  const dashboard = await read(api, '/analytics', analyticsResponseSchema, dashboardFilter);
+  await page.goto('/dashboard?' + new URLSearchParams(dashboardFilter).toString());
+  const indicators = page.getByRole('region', { name: 'Indicadores principales' });
+  await expect(indicators.locator('.analytics-metric')).toHaveCount(7);
+  const metricsById = new Map(
+    dashboard.sections.flatMap(({ metrics }) =>
+      metrics.map((metric) => [metric.id, metric] as const),
+    ),
+  );
+  for (const id of [
+    'net-sales',
+    'collectedUsd',
+    'sales-count',
+    'average-ticket',
+    'net-profit',
+    'margin',
+    'stock-available',
+  ]) {
+    const item = metricsById.get(id)!;
+    const card = indicators.locator('.analytics-metric').filter({ hasText: item.label });
+    const format = (value?: string | null) =>
+      formatValue(value, item.format, dashboard.window.timezone);
+    await expect(card.locator('dd').first()).toHaveText(format(item.value));
+    if (item.previous !== undefined) {
+      await expect(card.locator('.analytics-comparison > span').first()).toHaveText(
+        'Anterior ' + format(item.previous),
+      );
+    }
+  }
+  await expect(indicators.locator('.analytics-metric').first()).toContainText('Subió');
+  await expect(page.getByRole('link', { name: 'Ver reportes', exact: true })).toHaveAttribute(
+    'href',
+    /period=RANGE.*interval=DAY/,
+  );
+  const workspaceViewport = page.viewportSize()!;
+  const productColumn = page
+    .getByRole('table', { name: /Modelos por pares vendidos/ })
+    .getByRole('columnheader', { name: 'Producto', exact: true });
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await expect(productColumn).toHaveCSS('min-width', '144px');
+  await page.screenshot({ path: testInfo.outputPath('dashboard-escritorio.png'), fullPage: true });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expect(productColumn).toHaveCSS('min-width', '144px');
+  await page.screenshot({ path: testInfo.outputPath('dashboard-movil.png'), fullPage: true });
+  await page.setViewportSize(workspaceViewport);
+  const dashboardFilters = page.getByRole('form', { name: 'Filtros' });
+  const advanced = dashboardFilters.getByRole('button', { name: 'Filtros avanzados' });
+  await advanced.press('Enter');
+  await expect(advanced).toHaveAttribute('aria-expanded', 'true');
+  await dashboardFilters.getByLabel('Talla', { exact: true }).selectOption({ label: '38' });
+  const filteredDashboard = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/v1/analytics' && url.searchParams.get('size') === '38';
+  });
+  await dashboardFilters.getByRole('button', { name: 'Aplicar', exact: true }).click();
+  expect((await filteredDashboard).ok()).toBe(true);
+  const clearedDashboard = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname === '/api/v1/analytics' &&
+      url.searchParams.get('period') === 'TODAY' &&
+      !url.searchParams.has('size')
+    );
+  });
+  await dashboardFilters.getByRole('button', { name: 'Limpiar', exact: true }).click();
+  expect((await clearedDashboard).ok()).toBe(true);
+  await expect(dashboardFilters.getByLabel('Gráfico por')).toHaveValue('AUTO');
+
   const scoped = { ...range, section: 'SALES', modelId: currentVariant.modelId };
   const report = await read(api, '/analytics', analyticsResponseSchema, scoped);
   expect(report.sections[0]?.metrics.find(({ id }) => id === 'net-sales')?.value).toBe('95.00');
@@ -361,11 +514,29 @@ test('concilia una compra COP, una venta mixta, un apartado y una devolución', 
   const sellerPage = await browser.newPage({ baseURL: 'http://localhost:4173' });
   try {
     await login(sellerPage, seller);
-    await expect(sellerPage.getByRole('list', { name: 'Operación' })).toBeVisible();
+    const operations = sellerPage.getByRole('list', { name: 'Operaciones' });
+    await expect(operations.getByRole('link', { name: 'Ventas' })).toBeVisible();
+    await expect(operations.getByRole('link', { name: 'Compras' })).toHaveCount(0);
     const administration = sellerPage.getByRole('list', { name: 'Administración' });
     await expect(administration.getByRole('link', { name: 'Configuración' })).toBeVisible();
     await expect(administration.getByRole('link', { name: 'Usuarios y roles' })).toHaveCount(0);
     await expect(administration.getByRole('link', { name: 'Auditoría' })).toHaveCount(0);
+    await sellerPage.goto('/inventario?' + new URLSearchParams({ q: model }));
+    await expect(
+      sellerPage
+        .getByRole('region', { name: 'Existencias por talla' })
+        .getByText(model, { exact: true })
+        .first(),
+    ).toBeVisible();
+    await expect(sellerPage.getByRole('link', { name: 'Agregar existencia' })).toHaveCount(0);
+    await expect(sellerPage.getByText('Costo FIFO', { exact: false })).toHaveCount(0);
+    await sellerPage.goto('/inventario/variantes?nuevo=1');
+    await expect(sellerPage.getByRole('heading', { name: 'Tallas y SKU' })).toBeVisible();
+    await expect(
+      sellerPage.getByRole('dialog', { name: 'Preparar talla de catálogo' }),
+    ).toHaveCount(0);
+    await sellerPage.goto('/usuarios/roles');
+    await expect(sellerPage).toHaveURL(/\/sin-acceso$/);
     const own = await read(sellerPage.request, '/analytics', analyticsResponseSchema, scoped);
     expect(own.sections[0]?.metrics.find(({ id }) => id === 'net-sales')?.value).toBe('0.00');
     expect(own.sections[0]?.metrics.some(({ id }) => ['cogs', 'gross-profit'].includes(id))).toBe(

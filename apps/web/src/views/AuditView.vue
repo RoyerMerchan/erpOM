@@ -3,13 +3,13 @@ import { resourceKeys, resourceNames } from '@max-sport/shared';
 import type { ResourceKey } from '@max-sport/shared';
 import Button from 'primevue/button';
 import Column from 'primevue/column';
-import DataTable from 'primevue/datatable';
+import ErpDataTable from '../components/ErpDataTable.vue';
 import Dialog from 'primevue/dialog';
-import InputText from 'primevue/inputtext';
-import Message from 'primevue/message';
 import { onMounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import PageHeading from '../components/PageHeading.vue';
+import TableAction from '../components/TableAction.vue';
+import TableSearch from '../components/TableSearch.vue';
 import { timeLabel } from '../master-data/field-types';
 import { getAudit } from '../master-data/service';
 import { usePagedList } from '../master-data/usePagedList';
@@ -56,6 +56,10 @@ function show(entry: AuditEntry) {
   selected.value = entry;
   visible.value = true;
 }
+function clearFilters() {
+  search.value = '';
+  submitSearch();
+}
 onMounted(() => void load());
 </script>
 
@@ -63,30 +67,28 @@ onMounted(() => void load());
   <AppShell>
     <header class="module-heading"><PageHeading title="Auditoría" /></header>
     <section class="records-panel" aria-label="Registro de auditoría">
-      <form class="records-toolbar" @submit.prevent="submitSearch">
+      <form class="records-toolbar table-toolbar" role="search" @submit.prevent="submitSearch">
         <div class="records-search">
-          <InputText
+          <TableSearch
             v-model="search"
             maxlength="120"
             aria-label="Buscar en auditoría"
             placeholder="Buscar por acción, entidad, ID o usuario"
-            fluid
           />
-          <Button type="submit" label="Buscar" icon="pi pi-search" outlined severity="secondary" />
+          <Button type="submit" label="Buscar" outlined severity="secondary" />
         </div>
+        <Button label="Limpiar" type="button" severity="secondary" text @click="clearFilters" />
       </form>
-      <Message v-if="error" class="records-message" severity="error"
-        >{{ error }}
-        <button type="button" class="inline-action" @click="load()">Reintentar</button></Message
-      >
-      <DataTable
+      <ErpDataTable
+        empty-title="Sin eventos de auditoría"
+        :error="error"
+        @retry="load()"
         :value="items"
         :loading="loading"
-        :aria-busy="loading"
         :rows="limit"
         :total-records="total"
         :first="(page - 1) * limit"
-        :paginator="total > limit"
+        :paginator="total > 0"
         :table-style="{ minWidth: '38rem' }"
         data-key="id"
         scrollable
@@ -96,17 +98,6 @@ onMounted(() => void load());
         lazy
         @page="load($event.page + 1)"
       >
-        <template #empty
-          ><p class="records-empty" role="status">
-            {{
-              loading
-                ? 'Cargando auditoría…'
-                : error
-                  ? 'Listado no disponible.'
-                  : 'No hay eventos para esta búsqueda.'
-            }}
-          </p></template
-        >
         <Column header="Fecha"
           ><template #body="{ data }">{{ timeLabel(data.createdAt) }}</template></Column
         >
@@ -116,11 +107,11 @@ onMounted(() => void load());
         <Column header="Usuario"
           ><template #body="{ data }">{{ data.user?.displayName ?? 'Sistema' }}</template></Column
         >
-        <Column header="Detalle"
+        <Column header="Detalle" header-class="table-actions-column"
           ><template #body="{ data }"
-            ><Button text size="small" label="Ver evento" @click="show(data)" /></template
+            ><TableAction icon="pi-eye" label="Ver evento" @click="show(data)" /></template
         ></Column>
-      </DataTable>
+      </ErpDataTable>
     </section>
 
     <Dialog

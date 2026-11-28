@@ -4,7 +4,10 @@ import type { ConfirmCorrectionInput, CorrectionPreview, SaleDetail } from '@max
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
 import Message from 'primevue/message';
-import Textarea from 'primevue/textarea';
+import FormTextarea from '../components/FormTextarea.vue';
+import FormFeedback from '../components/FormFeedback.vue';
+import FormLabel from '../components/FormLabel.vue';
+import { fieldIssueMessages } from '../master-data/field-types';
 import { useConfirm } from 'primevue/useconfirm';
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -44,6 +47,7 @@ const loading = ref(true);
 const calculating = ref(false);
 const posting = ref(false);
 const error = ref('');
+const fieldErrors = ref<Record<string, string>>({});
 const quote = ref<{ data: CorrectionPreview; key: string; selectionKey: string }>();
 const quoteInvalid = ref(false);
 const attempt = ref<ConfirmCorrectionInput>();
@@ -111,12 +115,16 @@ async function load() {
 
 async function calculate() {
   if (calculating.value || attempt.value) return;
+  fieldErrors.value = {};
   if (mode.value === 'EXCHANGE' && !replacement.value.length) {
     error.value = 'Agrega una talla de reemplazo.';
     return;
   }
   if (!payload.value.success) {
-    error.value = payload.value.error.issues[0]?.message ?? 'Revisa el movimiento.';
+    fieldErrors.value = fieldIssueMessages(payload.value.error.issues);
+    error.value =
+      payload.value.error.issues.find(({ path }) => path[0] !== 'reason' && path[0] !== 'notes')
+        ?.message ?? '';
     return;
   }
   const selected = payload.value.data;
@@ -246,12 +254,33 @@ onMounted(() => void load());
         <h2 id="return-review">Cobro o reembolso</h2>
         <div class="activity-stack" :inert="!!attempt">
           <div class="field">
-            <label for="return-reason">Motivo</label>
-            <InputText id="return-reason" v-model="reason" maxlength="500" fluid />
+            <FormLabel for="return-reason" required>Motivo</FormLabel>
+            <InputText
+              id="return-reason"
+              v-model="reason"
+              maxlength="500"
+              aria-required="true"
+              :invalid="Boolean(fieldErrors.reason)"
+              :aria-describedby="fieldErrors.reason ? 'return-reason-error' : undefined"
+              fluid
+            />
+            <FormFeedback id="return-reason-error" :error="fieldErrors.reason" />
           </div>
           <div class="field">
             <label for="return-notes">Notas internas</label>
-            <Textarea id="return-notes" v-model="notes" rows="2" maxlength="2000" fluid />
+            <FormTextarea
+              id="return-notes"
+              v-model="notes"
+              rows="2"
+              maxlength="2000"
+              :invalid="Boolean(fieldErrors.notes)"
+              :aria-describedby="fieldErrors.notes ? 'return-notes-error' : undefined"
+            />
+            <FormFeedback
+              v-if="fieldErrors.notes"
+              id="return-notes-error"
+              :error="fieldErrors.notes"
+            />
           </div>
           <TenderList
             v-if="currentMoneySide"

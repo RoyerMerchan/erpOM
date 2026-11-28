@@ -1,34 +1,33 @@
 .section-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
-  margin-block: 0 1.45rem;
-  padding: 0.35rem;
-  border: 1px solid var(--line);
-  border-radius: 0.75rem;
-  background: var(--surface);
+  gap: 0.375rem;
+  margin-block: 0 1.125rem;
+  border-bottom: 1px solid var(--line);
 }
 
 .section-links a {
   display: flex;
   align-items: center;
-  min-height: 2.75rem;
+  min-height: 2.5rem;
   padding-inline: 0.75rem;
-  border-radius: 0.5rem;
+  border-bottom: 2px solid transparent;
+  border-radius: 0.375rem 0.375rem 0 0;
   color: var(--muted);
-  font-size: 0.925rem;
+  font-size: 0.875rem;
   font-weight: 620;
   text-decoration: none;
 }
 
 .section-links a:hover {
-  background: #f1f6ff;
-  color: var(--indigo);
+  background: #ebf0f4;
+  color: var(--om-steel);
 }
 
 .section-links a.router-link-exact-active {
-  background: #e5efff;
-  color: var(--indigo);
+  border-bottom-color: var(--om-steel);
+  background: #e7eef3;
+  color: var(--om-steel);
 }
 
 .module-heading {
@@ -193,22 +192,13 @@
   gap: 1.1rem 1rem;
 }
 
-.record-field {
-  display: grid;
-  align-content: start;
-  min-width: 0;
-  gap: 0.5rem;
-}
-
-.record-field label,
 .checkbox-label label {
   color: #324460;
-  font-size: 0.855rem;
-  font-weight: 660;
+  font-size: 0.8125rem;
+  font-weight: 550;
 }
 
-.record-field :is(.p-inputtext, .p-select, .p-textarea),
-.records-toolbar :is(.p-inputtext, .p-select, .p-button) {
+.records-toolbar .p-button {
   min-height: 2.75rem;
   border-radius: 0.65rem;
 }
@@ -230,10 +220,6 @@
   gap: 0.65rem;
   padding-top: 0.9rem;
   border-top: 1px solid var(--line);
-}
-
-.record-form-actions .p-button {
-  min-height: 2.75rem;
 }
 
 .record-detail {

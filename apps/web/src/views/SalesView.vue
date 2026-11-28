@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import Button from 'primevue/button';
 import Column from 'primevue/column';
-import DataTable from 'primevue/datatable';
+import ErpDataTable from '../components/ErpDataTable.vue';
 import InputText from 'primevue/inputtext';
 import Message from 'primevue/message';
 import { onMounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import PageHeading from '../components/PageHeading.vue';
+import TableSearch from '../components/TableSearch.vue';
 import SectionLinks from '../components/SectionLinks.vue';
 import { timeLabel } from '../master-data/field-types';
 import type { FieldValue } from '../master-data/field-types';
@@ -50,12 +51,20 @@ function applyFilters() {
   };
   void load(filters.value, 1);
 }
+function clearFilters() {
+  search.value = '';
+  start.value = '';
+  end.value = '';
+  sellerId.value = null;
+  customerId.value = null;
+  currency.value = null;
+  applyFilters();
+}
 onMounted(() => void load(filters.value));
 </script>
 
 <template>
   <AppShell>
-    <SectionLinks />
     <header class="module-heading">
       <PageHeading title="Historial de ventas" />
       <RouterLink
@@ -66,12 +75,18 @@ onMounted(() => void load(filters.value));
         <i class="pi pi-plus" aria-hidden="true" /> Nueva venta
       </RouterLink>
     </header>
+    <SectionLinks />
 
-    <section class="records-panel" aria-label="Ventas registradas">
-      <form class="sale-history-filters" role="search" @submit.prevent="applyFilters">
+    <section class="records-panel sale-responsive-panel" aria-label="Ventas registradas">
+      <form class="sale-history-filters table-toolbar" role="search" @submit.prevent="applyFilters">
         <div class="field sale-history-search">
           <label for="history-search">Comprobante, cliente, modelo o SKU</label>
-          <InputText id="history-search" v-model="search" maxlength="120" fluid />
+          <TableSearch
+            id="history-search"
+            v-model="search"
+            maxlength="120"
+            placeholder="Comprobante, cliente, modelo o SKU"
+          />
         </div>
         <div class="field">
           <label for="history-from">Desde</label>
@@ -81,53 +96,65 @@ onMounted(() => void load(filters.value));
           <label for="history-until">Hasta</label>
           <InputText id="history-until" v-model="end" type="date" fluid />
         </div>
-        <div class="field">
-          <label for="history-currency">Moneda de cobro</label>
-          <LookupSelect
-            id="history-currency"
-            v-model="currency"
-            resource="currencies"
-            placeholder="Todas"
-            clearable
-          />
-        </div>
-        <div v-if="session.can('sales.read.all')" class="field">
-          <label for="history-seller">Vendedor</label>
-          <OperatorSelect id="history-seller" v-model="sellerId" placeholder="Todos" />
-        </div>
-        <div v-if="session.can('customers.read')" class="field">
-          <label for="history-customer">Cliente</label>
-          <LookupSelect
-            id="history-customer"
-            v-model="customerId"
-            resource="customers"
-            placeholder="Todos"
-            clearable
-          />
-        </div>
         <Button type="submit" label="Filtrar" icon="pi pi-filter" variant="outlined" />
+        <Button label="Limpiar" type="button" severity="secondary" text @click="clearFilters" />
+        <details class="sale-history-options">
+          <summary>
+            Más filtros
+            <span v-if="filters.currencyCode || filters.sellerId || filters.customerId">
+              · Activos</span
+            >
+          </summary>
+          <div class="sale-fields">
+            <div class="field">
+              <label id="history-currency-label" for="history-currency">Moneda de cobro</label>
+              <LookupSelect
+                id="history-currency"
+                v-model="currency"
+                labelled-by="history-currency-label"
+                resource="currencies"
+                placeholder="Todas"
+                clearable
+              />
+            </div>
+            <div v-if="session.can('sales.read.all')" class="field">
+              <label id="history-seller-label" for="history-seller">Vendedor</label>
+              <OperatorSelect
+                id="history-seller"
+                v-model="sellerId"
+                labelled-by="history-seller-label"
+                placeholder="Todos"
+              />
+            </div>
+            <div v-if="session.can('customers.read')" class="field">
+              <label id="history-customer-label" for="history-customer">Cliente</label>
+              <LookupSelect
+                id="history-customer"
+                v-model="customerId"
+                labelled-by="history-customer-label"
+                resource="customers"
+                placeholder="Todos"
+                clearable
+              />
+            </div>
+          </div>
+        </details>
       </form>
-      <Message v-if="error || filterError" severity="error" class="records-message">
-        {{ filterError || error }}
-        <button
-          v-if="error && !filterError"
-          class="inline-action"
-          type="button"
-          @click="load(filters)"
-        >
-          Reintentar
-        </button>
+      <Message v-if="filterError" severity="error" class="records-message">
+        {{ filterError }}
       </Message>
 
-      <DataTable
+      <ErpDataTable
+        class="sale-responsive-table"
+        empty-title="Sin ventas para estos filtros"
+        :error="error"
+        @retry="load(filters)"
         :value="items"
         :loading="loading"
-        :aria-busy="loading"
         :rows="limit"
         :total-records="total"
         :first="(page - 1) * limit"
-        :paginator="total > limit"
-        :table-style="{ minWidth: '43rem' }"
+        :paginator="total > 0"
         data-key="id"
         lazy
         scrollable
@@ -136,35 +163,56 @@ onMounted(() => void load(filters.value));
         }"
         @page="load(filters, $event.page + 1)"
       >
-        <template #empty>
-          <p class="records-empty" role="status">
-            {{ loading ? 'Cargando ventas…' : 'No hay ventas para estos filtros.' }}
-          </p>
-        </template>
-        <Column header="Comprobante">
+        <Column header="Comprobante y cliente">
           <template #body="{ data }">
-            <RouterLink
-              class="inline-action"
-              :to="{ name: 'sale-detail', params: { id: data.id } }"
-            >
-              {{ data.receiptNumber }}
-            </RouterLink>
+            <div class="sale-document">
+              <RouterLink
+                class="inline-action"
+                :to="{ name: 'sale-detail', params: { id: data.id } }"
+              >
+                {{ data.receiptNumber }}
+              </RouterLink>
+              <strong>{{ data.customerName }}</strong>
+              <small>{{ timeLabel(data.confirmedAt) }}</small>
+              <small class="sale-list-compact"
+                >{{ data.sellerName }} · {{ data.pairCount }}
+                {{ data.pairCount === 1 ? 'par' : 'pares' }}</small
+              >
+            </div>
           </template>
         </Column>
-        <Column header="Fecha">
-          <template #body="{ data }">{{ timeLabel(data.confirmedAt) }}</template>
+        <Column
+          field="sellerName"
+          header="Vendedor"
+          header-class="sale-list-wide"
+          body-class="sale-list-wide"
+        />
+        <Column
+          field="pairCount"
+          header="Pares"
+          header-class="table-number sale-list-wide"
+          body-class="table-number sale-list-wide"
+        />
+        <Column header="Venta neta" header-class="table-number" body-class="table-number">
+          <template #body="{ data }">
+            <strong>{{ formatMoney(data.adjustedTotalUsd ?? data.totalUsd, 'USD') }}</strong>
+            <small v-if="session.can('costs.read')" class="sale-list-compact sale-list-amount-note">
+              Costo {{ formatMoney(data.adjustedCogsUsd ?? data.cogsUsd, 'USD') }}
+            </small>
+            <small
+              v-if="session.can('costs.read') && session.can('profits.read')"
+              class="sale-list-compact sale-list-amount-note"
+            >
+              Utilidad {{ formatMoney(data.adjustedProfitUsd ?? data.grossProfitUsd, 'USD') }}
+            </small>
+          </template>
         </Column>
-        <Column field="customerName" header="Cliente" />
-        <Column field="sellerName" header="Vendedor" />
-        <Column field="pairCount" header="Pares" />
-        <Column header="Venta neta">
-          <template #body="{ data }"
-            ><strong>{{
-              formatMoney(data.adjustedTotalUsd ?? data.totalUsd, 'USD')
-            }}</strong></template
-          >
-        </Column>
-        <Column v-if="session.can('costs.read')" header="Costo FIFO">
+        <Column
+          v-if="session.can('costs.read')"
+          header="Costo FIFO"
+          header-class="table-number sale-list-wide"
+          body-class="table-number sale-list-wide"
+        >
           <template #body="{ data }">{{
             formatMoney(data.adjustedCogsUsd ?? data.cogsUsd, 'USD')
           }}</template>
@@ -172,12 +220,14 @@ onMounted(() => void load(filters.value));
         <Column
           v-if="session.can('costs.read') && session.can('profits.read')"
           header="Utilidad bruta"
+          header-class="table-number sale-list-wide"
+          body-class="table-number sale-list-wide"
         >
           <template #body="{ data }">{{
             formatMoney(data.adjustedProfitUsd ?? data.grossProfitUsd, 'USD')
           }}</template>
         </Column>
-      </DataTable>
+      </ErpDataTable>
     </section>
   </AppShell>
 </template>

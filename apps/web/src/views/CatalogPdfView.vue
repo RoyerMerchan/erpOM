@@ -4,7 +4,8 @@ import type { CatalogPreview, CatalogVersion } from '@max-sport/shared';
 import Button from 'primevue/button';
 import Checkbox from 'primevue/checkbox';
 import Message from 'primevue/message';
-import Paginator from 'primevue/paginator';
+import TablePagination from '../components/TablePagination.vue';
+import TableAction from '../components/TableAction.vue';
 import { computed, onMounted, ref } from 'vue';
 import {
   downloadCatalog,
@@ -272,12 +273,11 @@ onMounted(() => {
           <p v-if="item.description">{{ item.description }}</p>
         </article>
       </div>
-      <Paginator
-        v-if="total > limit"
+      <TablePagination
+        v-if="total > 0"
         :rows="limit"
         :total-records="total"
         :first="(page - 1) * limit"
-        template="PrevPageLink CurrentPageReport NextPageLink"
         @page="loadCatalog($event.page + 1)"
       />
     </section>
@@ -314,24 +314,20 @@ onMounted(() => {
                 .join(' · ')
             }}</span>
           </div>
-          <Button
-            type="button"
+          <TableAction
             label="Descargar"
-            icon="pi pi-download"
-            variant="outlined"
-            size="small"
+            icon="pi-download"
             :loading="versionId === version.id"
             :disabled="!!versionId"
             @click="restoreFile(version)"
           />
         </li>
       </ul>
-      <Paginator
-        v-if="savedTotal > savedLimit"
+      <TablePagination
+        v-if="savedTotal > 0"
         :rows="savedLimit"
         :total-records="savedTotal"
         :first="(savedPage - 1) * savedLimit"
-        template="PrevPageLink CurrentPageReport NextPageLink"
         @page="versions.load({}, $event.page + 1)"
       />
     </section>

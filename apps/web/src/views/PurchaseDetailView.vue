@@ -9,16 +9,18 @@ import type { PaymentInput, PurchaseDetail } from '@max-sport/shared';
 import Button from 'primevue/button';
 import Checkbox from 'primevue/checkbox';
 import Column from 'primevue/column';
-import DataTable from 'primevue/datatable';
+import ErpDataTable from '../components/ErpDataTable.vue';
 import Dialog from 'primevue/dialog';
 import Message from 'primevue/message';
 import Tag from 'primevue/tag';
-import Textarea from 'primevue/textarea';
+import FormTextarea from '../components/FormTextarea.vue';
+import FormFeedback from '../components/FormFeedback.vue';
+import FormLabel from '../components/FormLabel.vue';
 import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, ref } from 'vue';
 import AppShell from '../components/AppShell.vue';
 import PageHeading from '../components/PageHeading.vue';
-import { timeLabel } from '../master-data/field-types';
+import { fieldIssueMessages, inputCurrencyLabel, timeLabel } from '../master-data/field-types';
 import {
   failureMessage,
   formatMoney,
@@ -48,6 +50,7 @@ const action = ref<Action>('receive');
 const open = ref(false);
 const running = ref(false);
 const formError = ref('');
+const actionErrors = ref<Record<string, string>>({});
 const reason = ref('');
 const includePayment = ref(false);
 const payment = ref(paymentDraft());
@@ -64,6 +67,7 @@ const titles: Record<Action, string> = {
 
 const canPay = computed(() => session.can('purchases.pay') && session.can('costs.read'));
 const hasRate = computed(() => Boolean(order.value?.financial?.unitsPerUsd));
+const currencyLabel = computed(() => inputCurrencyLabel(order.value?.currencyCode ?? ''));
 const canEdit = computed(
   () =>
     order.value?.status === 'DRAFT' && session.can('purchases.update') && session.can('costs.read'),
@@ -112,6 +116,7 @@ function show(mode: Action, paymentId = '') {
   selectedPayment.value = paymentId;
   reason.value = '';
   formError.value = '';
+  actionErrors.value = {};
   payment.value = paymentDraft();
   paymentCurrency.value = '';
   includePayment.value = false;
@@ -122,17 +127,19 @@ async function apply() {
   const current = order.value;
   if (!current || running.value) return;
   formError.value = '';
+  actionErrors.value = {};
   let input: PaymentInput | undefined;
   if (needsPayment.value) {
     if (!paymentCurrency.value) {
-      formError.value = 'Selecciona una cuenta de salida.';
+      actionErrors.value = { accountId: 'Selecciona una cuenta de salida.' };
       return;
     }
     const parsed = paymentInput.safeParse(
       paymentPayload(payment.value, payKey, paymentCurrency.value),
     );
     if (!parsed.success) {
-      formError.value = parsed.error.issues[0]?.message ?? 'Revisa el pago.';
+      actionErrors.value = fieldIssueMessages(parsed.error.issues);
+      formError.value = parsed.error.issues.find(({ path }) => !path.length)?.message ?? '';
       return;
     }
     input = parsed.data;
@@ -147,7 +154,7 @@ async function apply() {
     } else {
       const verified = reasonInput.safeParse({ reason: reason.value });
       if (!verified.success) {
-        formError.value = 'Ingresa un motivo.';
+        actionErrors.value = { reason: 'Ingresa un motivo.' };
         return;
       }
       order.value =
@@ -236,7 +243,7 @@ onMounted(load);
             :totals="order.financial"
             :currency="order.currencyCode"
           />
-          <p v-else>{{ order.pairCount }} pares · {{ order.currencyCode }}</p>
+          <p v-else>{{ order.pairCount }} pares · {{ currencyLabel }}</p>
           <p v-if="canReceive && !hasRate" class="record-hint">
             Completa la tasa en el borrador para confirmar la compra.
           </p>
@@ -260,7 +267,7 @@ onMounted(load);
           aria-labelledby="draft-lines"
         >
           <h2 id="draft-lines">Vista previa por talla</h2>
-          <DataTable
+          <ErpDataTable
             :value="draftRows"
             :table-style="{ minWidth: '48rem' }"
             scrollable
@@ -275,34 +282,41 @@ onMounted(load);
             <Column field="modelName" header="Modelo" /><Column
               field="size"
               header="Talla"
-            /><Column field="quantity" header="Pares" />
-            <Column header="Costo/par"
+              header-class="table-number"
+              body-class="table-number"
+            /><Column
+              field="quantity"
+              header="Pares"
+              header-class="table-number"
+              body-class="table-number"
+            />
+            <Column header="Costo/par" header-class="table-number" body-class="table-number"
               ><template #body="{ data }">{{
-                formatMoney(data.unitCostOriginal, order.currencyCode)
+                formatMoney(data.unitCostOriginal, currencyLabel)
               }}</template></Column
             >
-            <Column header="Flete"
+            <Column header="Flete" header-class="table-number" body-class="table-number"
               ><template #body="{ data }">{{
-                formatMoney(data.freightOriginal, order.currencyCode)
+                formatMoney(data.freightOriginal, currencyLabel)
               }}</template></Column
             >
-            <Column header="Total original"
+            <Column header="Total original" header-class="table-number" body-class="table-number"
               ><template #body="{ data }">{{
-                formatMoney(data.totalOriginal, order.currencyCode)
+                formatMoney(data.totalOriginal, currencyLabel)
               }}</template></Column
             >
-            <Column header="Costo/par USD"
+            <Column header="Costo/par USD" header-class="table-number" body-class="table-number"
               ><template #body="{ data }">{{
                 formatMoney(data.unitCostUsd, 'USD')
               }}</template></Column
             >
-            <Column header="Total USD"
+            <Column header="Total USD" header-class="table-number" body-class="table-number"
               ><template #body="{ data }">{{ formatMoney(data.totalUsd, 'USD') }}</template></Column
             >
-            <Column header="Precio USD"
+            <Column header="Precio USD" header-class="table-number" body-class="table-number"
               ><template #body="{ data }">{{ formatMoney(data.price, 'USD') }}</template></Column
             >
-          </DataTable>
+          </ErpDataTable>
         </section>
 
         <section
@@ -311,7 +325,7 @@ onMounted(load);
           aria-labelledby="received-lines"
         >
           <h2 id="received-lines">Detalle de mercancía</h2>
-          <DataTable
+          <ErpDataTable
             :value="order.items"
             data-key="id"
             :table-style="{ minWidth: '43rem' }"
@@ -320,34 +334,62 @@ onMounted(load);
               tableContainer: { tabindex: 0, role: 'region', 'aria-label': 'Productos comprados' },
             }"
           >
-            <Column header="Producto"
-              ><template #body="{ data }"
-                >{{ data.brandName }} · {{ data.modelName
-                }}<small v-if="data.color"> · {{ data.color }}</small></template
-              ></Column
-            >
-            <Column field="size" header="Talla" /><Column field="quantity" header="Pares" />
-            <Column header="Precio USD"
+            <Column header="Producto">
+              <template #body="{ data }">
+                <div class="product-cell">
+                  <strong>{{ data.modelName }}</strong>
+                  <small
+                    >{{ data.brandName
+                    }}<template v-if="data.color"> · {{ data.color }}</template></small
+                  >
+                  <small class="inventory-product-code">{{ data.sku }}</small>
+                </div>
+              </template>
+            </Column>
+            <Column
+              field="size"
+              header="Talla"
+              header-class="table-number"
+              body-class="table-number"
+            /><Column
+              field="quantity"
+              header="Pares"
+              header-class="table-number"
+              body-class="table-number"
+            />
+            <Column header="Precio USD" header-class="table-number" body-class="table-number"
               ><template #body="{ data }">{{
                 formatMoney(data.salePriceUsd, 'USD')
               }}</template></Column
             >
-            <Column v-if="order.financial" header="Costo/par"
+            <Column
+              v-if="order.financial"
+              header="Costo/par"
+              header-class="table-number"
+              body-class="table-number"
               ><template #body="{ data }">{{
-                formatMoney(data.costs?.unitCostOriginal, order.currencyCode)
+                formatMoney(data.costs?.unitCostOriginal, currencyLabel)
               }}</template></Column
             >
-            <Column v-if="order.financial" header="Costo/par USD"
+            <Column
+              v-if="order.financial"
+              header="Costo/par USD"
+              header-class="table-number"
+              body-class="table-number"
               ><template #body="{ data }">{{
                 formatMoney(data.costs?.unitCostUsd, 'USD')
               }}</template></Column
             >
-            <Column v-if="order.financial" header="Total USD"
+            <Column
+              v-if="order.financial"
+              header="Total USD"
+              header-class="table-number"
+              body-class="table-number"
               ><template #body="{ data }">{{
                 formatMoney(data.costs?.totalUsd, 'USD')
               }}</template></Column
             >
-          </DataTable>
+          </ErpDataTable>
         </section>
 
         <section
@@ -356,7 +398,9 @@ onMounted(load);
           aria-labelledby="purchase-payments"
         >
           <h2 id="purchase-payments">Pagos al proveedor</h2>
-          <DataTable
+          <ErpDataTable
+            empty-title="Sin pagos registrados"
+            empty-description="Los pagos al proveedor aparecerán aquí cuando se registren."
             :value="order.payments"
             data-key="id"
             :table-style="{ minWidth: '42rem' }"
@@ -365,24 +409,21 @@ onMounted(load);
               tableContainer: { tabindex: 0, role: 'region', 'aria-label': 'Pagos de la compra' },
             }"
           >
-            <template #empty>
-              <p class="records-empty" role="status">Aún no hay pagos registrados.</p>
-            </template>
             <Column field="accountName" header="Cuenta" />
             <Column header="Fecha"
               ><template #body="{ data }">{{ timeLabel(data.paidAt) }}</template></Column
             >
-            <Column header="Importe"
+            <Column header="Importe" header-class="table-number" body-class="table-number"
               ><template #body="{ data }">{{
                 formatMoney(data.amountOriginal, data.currencyCode)
               }}</template></Column
             >
-            <Column header="USD"
+            <Column header="USD" header-class="table-number" body-class="table-number"
               ><template #body="{ data }">{{
                 formatMoney(data.amountUsd, 'USD')
               }}</template></Column
             >
-            <Column header="Tasa"
+            <Column header="Tasa" header-class="table-number" body-class="table-number"
               ><template #body="{ data }"
                 >1 USD = {{ formatMoney(data.unitsPerUsd, data.currencyCode) }}</template
               ></Column
@@ -406,7 +447,7 @@ onMounted(load);
                 <small v-else-if="data.reversalReason">{{ data.reversalReason }}</small>
               </template></Column
             >
-          </DataTable>
+          </ErpDataTable>
         </section>
       </div>
     </template>
@@ -419,15 +460,21 @@ onMounted(load);
       :closable="!running"
       :close-on-escape="!running"
       class="record-dialog"
+      :class="{ 'form-dialog-compact': !needsPayment }"
     >
-      <form class="record-form" novalidate @submit.prevent="apply">
+      <form id="purchase-action-form" class="record-form" novalidate @submit.prevent="apply">
         <template v-if="action === 'receive'">
           <p>
             La recepción sumará {{ order?.pairCount }} pares a inventario y conservará la tasa y los
             costos de esta compra.
           </p>
           <div v-if="canPay && order?.financial?.totalUsd !== '0.00'" class="checkbox-label">
-            <Checkbox v-model="includePayment" input-id="payment-at-reception" binary />
+            <Checkbox
+              v-model="includePayment"
+              input-id="payment-at-reception"
+              :disabled="running"
+              binary
+            />
             <label for="payment-at-reception">Registrar un pago en esta recepción</label>
           </div>
         </template>
@@ -435,6 +482,7 @@ onMounted(load);
           v-if="needsPayment"
           v-model="payment"
           v-model:currency="paymentCurrency"
+          :errors="actionErrors"
           :disabled="running"
         />
         <div v-if="action === 'void' || action === 'reverse'" class="record-field">
@@ -446,27 +494,39 @@ onMounted(load);
             Las recepciones intactas se compensan con una salida. Revierte primero cualquier pago
             activo.
           </p>
-          <label for="purchase-action-reason">Motivo</label>
-          <Textarea id="purchase-action-reason" v-model="reason" maxlength="500" rows="3" fluid />
+          <FormLabel for="purchase-action-reason" required>Motivo</FormLabel>
+          <FormTextarea
+            id="purchase-action-reason"
+            v-model="reason"
+            maxlength="500"
+            rows="3"
+            aria-required="true"
+            :disabled="running"
+            :invalid="Boolean(actionErrors.reason)"
+            :aria-describedby="actionErrors.reason ? 'purchase-action-reason-error' : undefined"
+          />
+          <FormFeedback id="purchase-action-reason-error" :error="actionErrors.reason" />
         </div>
         <Message v-if="formError" severity="error">{{ formError }}</Message>
-        <div class="record-form-actions">
-          <Button
-            label="Cancelar"
-            severity="secondary"
-            outlined
-            :disabled="running"
-            @click="open = false"
-          />
-          <Button
-            :label="titles[action]"
-            type="submit"
-            :severity="action === 'void' || action === 'reverse' ? 'danger' : 'primary'"
-            :loading="running"
-            :disabled="running"
-          />
-        </div>
       </form>
+      <template #footer>
+        <Button
+          type="button"
+          label="Cancelar"
+          severity="secondary"
+          outlined
+          :disabled="running"
+          @click="open = false"
+        />
+        <Button
+          type="submit"
+          form="purchase-action-form"
+          :label="titles[action]"
+          :severity="action === 'void' || action === 'reverse' ? 'danger' : 'primary'"
+          :loading="running"
+          :disabled="running"
+        />
+      </template>
     </Dialog>
   </AppShell>
 </template>

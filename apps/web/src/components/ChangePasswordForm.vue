@@ -6,11 +6,14 @@ import { useToast } from 'primevue/usetoast';
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ApiRequestError, noContent } from '../api';
+import { fieldIssueMessages } from '../master-data/field-types';
 import type { Field, FormValues } from '../master-data/field-types';
 import RecordFields from '../master-data/RecordFields.vue';
 import { useSessionStore } from '../stores/session';
 
-withDefaults(defineProps<{ prefix?: string }>(), { prefix: 'my-password' });
+withDefaults(defineProps<{ prefix?: string; externalActions?: boolean }>(), {
+  prefix: 'my-password',
+});
 const saving = defineModel<boolean>('busy', { default: false });
 const session = useSessionStore();
 const router = useRouter();
@@ -52,9 +55,7 @@ async function submit() {
   error.value = '';
   const parsed = changePasswordInput.safeParse(draft.value);
   if (!parsed.success) {
-    for (const issue of parsed.error.issues) {
-      if (typeof issue.path[0] === 'string') errors.value[issue.path[0]] ??= issue.message;
-    }
+    errors.value = fieldIssueMessages(parsed.error.issues);
   }
   if (draft.value.newPassword !== draft.value.confirmation) {
     errors.value.confirmation = 'Las contraseñas no coinciden.';
@@ -85,7 +86,13 @@ async function submit() {
     Cambia tu contraseña temporal para poder usar la aplicación.
   </p>
   <p v-else class="record-hint">Al cambiarla, se cerrarán tus sesiones abiertas.</p>
-  <form class="record-form" novalidate @submit.prevent="submit">
+  <form
+    :id="prefix + '-form'"
+    class="record-form"
+    :aria-busy="saving"
+    novalidate
+    @submit.prevent="submit"
+  >
     <RecordFields
       v-model="draft"
       :fields="fields"
@@ -94,8 +101,7 @@ async function submit() {
       :prefix="prefix"
     />
     <Message v-if="error" severity="error">{{ error }}</Message>
-    <div class="record-form-actions">
-      <slot />
+    <div v-if="!externalActions" class="record-form-actions">
       <Button label="Cambiar contraseña" type="submit" :loading="saving" :disabled="saving" />
     </div>
   </form>

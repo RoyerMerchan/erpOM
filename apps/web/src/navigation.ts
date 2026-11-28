@@ -5,7 +5,7 @@ export const resourcePages = [
   {
     resource: 'variants',
     path: '/inventario/variantes',
-    label: 'Códigos por talla',
+    label: 'Tallas y SKU',
     area: 'products',
   },
   { resource: 'models', path: '/inventario/modelos', label: 'Modelos', area: 'products' },
@@ -23,8 +23,8 @@ export const sections: {
   area: string;
   permission: PermissionCode;
   requires?: PermissionCode;
-  showInSectionLinks?: boolean;
 }[] = [
+  { path: '/dashboard', label: 'Resumen', area: 'dashboard', permission: 'analytics.read' },
   { path: '/inventario', label: 'Existencias', area: 'products', permission: 'inventory.read' },
   { path: '/ventas/pos', label: 'Punto de venta', area: 'sales', permission: 'sales.create' },
   { path: '/ventas', label: 'Historial', area: 'sales', permission: 'sales.read' },
@@ -96,7 +96,6 @@ export const sections: {
     label: item.label,
     area: item.area,
     permission: resourcePermission(item.resource, 'read'),
-    showInSectionLinks: item.resource !== 'variants',
   })),
   { path: '/configuracion', label: 'Tienda', area: 'settings', permission: 'shop.read' },
   {
@@ -105,41 +104,50 @@ export const sections: {
     area: 'settings',
     permission: 'currencies.read',
   },
-  { path: '/usuarios/roles', label: 'Roles y acceso', area: 'staff', permission: 'roles.read' },
+  { path: '/usuarios/roles', label: 'Roles y permisos', area: 'staff', permission: 'roles.read' },
   { path: '/auditoria', label: 'Auditoría', area: 'audit', permission: 'audit.read' },
 ];
 
 export const menuGroups = [
   {
-    label: 'Operación',
+    label: 'General',
+    items: [{ area: 'dashboard', label: 'Resumen', icon: 'pi-th-large' }],
+  },
+  {
+    label: 'Operaciones',
     items: [
       { area: 'sales', label: 'Ventas', icon: 'pi-shopping-cart' },
       { area: 'layaways', label: 'Apartados', icon: 'pi-bookmark' },
       { area: 'products', label: 'Inventario', icon: 'pi-box' },
       { area: 'purchases', label: 'Compras', icon: 'pi-shopping-bag' },
-      { area: 'catalog', label: 'Catálogo PDF', icon: 'pi-file-pdf' },
+      { area: 'catalog', label: 'Catálogo PDF', icon: 'pi-book' },
     ],
   },
   {
     label: 'Contactos',
     items: [
-      { area: 'customers', label: 'Clientes', icon: 'pi-users' },
+      { area: 'customers', label: 'Clientes', icon: 'pi-address-book' },
       { area: 'suppliers', label: 'Proveedores', icon: 'pi-truck' },
-    ],
-  },
-  {
-    label: 'Finanzas y reportes',
-    items: [
-      { area: 'finance', label: 'Finanzas', icon: 'pi-wallet' },
-      { area: 'reports', label: 'Reportes', icon: 'pi-chart-bar' },
     ],
   },
   {
     label: 'Administración',
     items: [
-      { area: 'staff', label: 'Usuarios y roles', icon: 'pi-id-card' },
+      { area: 'finance', label: 'Finanzas', icon: 'pi-wallet' },
+      { area: 'reports', label: 'Reportes', icon: 'pi-chart-bar' },
+      { area: 'staff', label: 'Usuarios y roles', icon: 'pi-shield' },
       { area: 'settings', label: 'Configuración', icon: 'pi-cog' },
       { area: 'audit', label: 'Auditoría', icon: 'pi-history' },
     ],
   },
 ];
+
+type Can = (permission: PermissionCode) => boolean;
+
+export function canOpenSection({ permission, requires }: (typeof sections)[number], can: Can) {
+  return can(permission) && (!requires || can(requires));
+}
+
+export function firstAccessibleSection(area: string, can: Can) {
+  return sections.find((section) => section.area === area && canOpenSection(section, can));
+}

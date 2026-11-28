@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { currencyCodeSchema, resourcePermission } from '@max-sport/shared';
 import type { ResourceKey } from '@max-sport/shared';
+import Avatar from 'primevue/avatar';
 import Button from 'primevue/button';
 import Column from 'primevue/column';
-import DataTable from 'primevue/datatable';
+import ErpDataTable from '../components/ErpDataTable.vue';
 import Dialog from 'primevue/dialog';
-import InputText from 'primevue/inputtext';
 import Message from 'primevue/message';
 import Select from 'primevue/select';
 import Tag from 'primevue/tag';
@@ -18,14 +18,24 @@ import AppShell from '../components/AppShell.vue';
 import ChangePasswordForm from '../components/ChangePasswordForm.vue';
 import PageHeading from '../components/PageHeading.vue';
 import SectionLinks from '../components/SectionLinks.vue';
+import TableAction from '../components/TableAction.vue';
+import TableSearch from '../components/TableSearch.vue';
+import { initialsFor } from '../components/identity';
 import FinanceAccountBalances from '../finance/FinanceAccountBalances.vue';
-import { formPayload, textField, timeLabel } from '../master-data/field-types';
+import {
+  fieldIssueMessages,
+  formPayload,
+  nestedRow,
+  textField,
+  timeLabel,
+} from '../master-data/field-types';
 import type { FormValues } from '../master-data/field-types';
 import RecordFields from '../master-data/RecordFields.vue';
 import { catalogs, editorFields, initialForm } from '../master-data/resources';
 import { listRecords, recordStatus, saveRecord } from '../master-data/service';
 import type { ResourceRow } from '../master-data/service';
 import { usePagedList } from '../master-data/usePagedList';
+import { formatMoney } from '../purchasing/form';
 import { useSessionStore } from '../stores/session';
 
 const props = defineProps<{ resource: ResourceKey }>();
@@ -33,9 +43,18 @@ const session = useSessionStore();
 const toast = useToast();
 const confirm = useConfirm();
 const catalog = computed(() => catalogs[props.resource]);
+const productCatalog = computed(() => ['variants', 'models', 'brands'].includes(props.resource));
+const tableColumns = computed(() =>
+  productCatalog.value
+    ? catalog.value.columns.filter(
+        ({ key }) => key !== 'brand' && (props.resource !== 'variants' || key !== 'color'),
+      )
+    : catalog.value.columns,
+);
 const list = usePagedList((filters) => listRecords(props.resource, filters));
 const { items, total, page, limit, loading, error } = list;
-const query = useRoute().query.q;
+const route = useRoute();
+const query = route.query.q;
 const search = ref(
   props.resource === 'variants' && typeof query === 'string' ? query.slice(0, 120) : '',
 );
@@ -50,7 +69,7 @@ const currencies = [
 const statuses = [
   { value: 'all', label: 'Todos los estados' },
   { value: 'active', label: props.resource === 'rates' ? 'Disponibles' : 'Activos' },
-  { value: 'archived', label: 'Archivados' },
+  { value: 'archived', label: props.resource === 'users' ? 'Inactivos' : 'Archivados' },
 ];
 
 const editing = ref<ResourceRow | null>(null);
@@ -79,6 +98,22 @@ const title = computed(() =>
       : 'Editar registro'
     : catalog.value.createLabel,
 );
+const stockDestination = computed(() => {
+  const item = detail.value;
+  if (!item || !productCatalog.value || !session.can('inventory.read')) return undefined;
+  const query =
+    props.resource === 'models'
+      ? { modelId: item.id }
+      : props.resource === 'brands'
+        ? { brandId: item.id }
+        : { q: textField(item, 'sku') };
+  return { name: 'inventory', query };
+});
+
+function productBrand(row: ResourceRow) {
+  const product = props.resource === 'variants' ? nestedRow(row, 'model') : row;
+  return textField(nestedRow(product, 'brand'), 'name');
+}
 
 function load(nextPage = page.value) {
   return list.load(
@@ -94,6 +129,18 @@ function load(nextPage = page.value) {
 function submitSearch() {
   searchApplied.value = search.value.trim();
   void load(1);
+}
+
+function clearFilters() {
+  search.value = '';
+  status.value = 'all';
+  currency.value = '';
+  submitSearch();
+}
+
+function statusLabel(active: boolean) {
+  if (active) return props.resource === 'rates' ? 'Disponible' : 'Activo';
+  return props.resource === 'users' ? 'Inactivo' : 'Archivado';
 }
 
 function openEditor(row: ResourceRow | null) {
@@ -139,10 +186,8 @@ async function submit() {
     : catalog.value.schema;
   const parsed = schema.safeParse(formPayload(fields.value, draft.value));
   if (!parsed.success) {
-    for (const issue of parsed.error.issues) {
-      const key = issue.path[0];
-      if (typeof key === 'string') formErrors.value[key] ??= issue.message;
-    }
+    formErrors.value = fieldIssueMessages(parsed.error.issues);
+    saveError.value = parsed.error.issues.find((issue) => !issue.path.length)?.message ?? '';
     return;
   }
 
@@ -197,16 +242,22 @@ function confirmStatus(row: ResourceRow) {
   });
 }
 
-onMounted(() => void load());
+onMounted(() => {
+  void load();
+  if (props.resource === 'variants' && route.query.nuevo === '1' && mayCreate.value)
+    openEditor(null);
+});
 </script>
 
 <template>
   <AppShell>
-    <SectionLinks />
     <header class="module-heading">
       <div>
         <PageHeading :title="catalog.title" />
+        <p v-if="resource === 'users'">Administra las cuentas y consulta su estado de acceso.</p>
         <p v-if="resource === 'rates'">1 USD = X unidades de la moneda seleccionada.</p>
+        <p v-if="resource === 'variants'">Variantes, códigos y precios de venta por talla.</p>
+        <p v-if="resource === 'models'">Modelos de calzado y sus marcas.</p>
       </div>
       <Button
         v-if="mayCreate"
@@ -215,6 +266,7 @@ onMounted(() => void load());
         @click="openEditor(null)"
       />
     </header>
+    <SectionLinks :class="{ 'inventory-tabs': productCatalog }" />
 
     <FinanceAccountBalances
       v-if="resource === 'accounts' && session.can('finance.read')"
@@ -222,16 +274,15 @@ onMounted(() => void load());
     />
 
     <section class="records-panel" :aria-label="catalog.title">
-      <form class="records-toolbar" @submit.prevent="submitSearch">
+      <form class="records-toolbar table-toolbar" role="search" @submit.prevent="submitSearch">
         <div class="records-search">
-          <InputText
+          <TableSearch
             v-model="search"
             :aria-label="catalog.searchLabel"
             :placeholder="catalog.searchLabel"
             maxlength="120"
-            fluid
           />
-          <Button label="Buscar" type="submit" icon="pi pi-search" severity="secondary" outlined />
+          <Button label="Buscar" type="submit" severity="secondary" outlined />
         </div>
         <Select
           v-model="status"
@@ -250,21 +301,22 @@ onMounted(() => void load());
           aria-label="Filtrar por moneda"
           @update:model-value="load(1)"
         />
+        <Button label="Limpiar" type="button" severity="secondary" text @click="clearFilters" />
       </form>
 
-      <Message v-if="error" class="records-message" severity="error">
-        {{ error }}
-        <button type="button" class="inline-action" @click="load()">Reintentar</button>
-      </Message>
-      <DataTable
+      <ErpDataTable
+        empty-title="Sin registros"
+        :error="error"
+        @retry="load()"
         :value="items"
         :loading="loading"
-        :aria-busy="loading"
         :total-records="total"
         :rows="limit"
         :first="(page - 1) * limit"
-        :paginator="total > limit"
-        :table-style="{ minWidth: catalog.columns.length > 4 ? '47rem' : '35rem' }"
+        :paginator="total > 0"
+        :table-style="{
+          minWidth: tableColumns.length > 4 ? '47rem' : productCatalog ? '27rem' : '35rem',
+        }"
         data-key="id"
         scrollable
         :pt="{
@@ -277,46 +329,70 @@ onMounted(() => void load());
         lazy
         @page="load($event.page + 1)"
       >
-        <template #empty>
-          <p class="records-empty" role="status">
-            {{
-              loading
-                ? 'Cargando registros…'
-                : error
-                  ? 'Listado no disponible.'
-                  : 'No hay registros para estos filtros.'
-            }}
-          </p>
-        </template>
-        <Column v-for="column in catalog.columns" :key="column.label" :header="column.label">
-          <template #body="{ data }"
-            ><span class="record-cell">{{ column.value(data) }}</span></template
-          >
+        <Column
+          v-for="column in tableColumns"
+          :key="column.label"
+          :header="column.label"
+          :header-class="column.numeric ? 'table-number' : undefined"
+          :body-class="column.numeric ? 'table-number' : undefined"
+        >
+          <template #body="{ data }">
+            <div v-if="column.key === 'displayName'" class="table-user-name">
+              <Avatar :label="initialsFor(column.value(data))" shape="circle" aria-hidden="true" />
+              <span class="record-cell">{{ column.value(data) }}</span>
+            </div>
+            <div
+              v-else-if="
+                (resource === 'variants' && column.key === 'model') ||
+                (resource === 'models' && column.key === 'name')
+              "
+              class="product-cell"
+            >
+              <strong>{{ column.value(data) }}</strong>
+              <small>{{ productBrand(data) }}</small>
+            </div>
+            <div v-else-if="resource === 'variants' && column.key === 'sku'" class="product-cell">
+              <span class="inventory-product-code">{{ data.sku }}</span>
+              <small v-if="data.color">{{ data.color }}</small>
+            </div>
+            <span v-else-if="resource === 'variants' && column.key === 'salePriceUsd'">
+              {{ formatMoney(data.salePriceUsd, 'USD') }}
+            </span>
+            <span
+              v-else
+              class="record-cell"
+              :class="{
+                'table-user-handle': column.key === 'username',
+                'table-user-email': column.key === 'email',
+                'table-role': column.key === 'role',
+              }"
+            >
+              {{ column.value(data) }}
+            </span>
+          </template>
         </Column>
         <Column header="Estado">
           <template #body="{ data }">
             <Tag
+              class="table-status"
               :severity="data.active ? 'success' : 'secondary'"
-              :value="data.active ? (resource === 'rates' ? 'Disponible' : 'Activo') : 'Archivado'"
+              :value="statusLabel(data.active)"
             />
           </template>
         </Column>
-        <Column header="Acciones">
+        <Column header="Acciones" header-class="table-actions-column">
           <template #body="{ data }">
             <div class="record-actions">
-              <Button text size="small" label="Ver" @click="openDetail(data)" />
-              <Button
+              <TableAction icon="pi-eye" label="Ver" @click="openDetail(data)" />
+              <TableAction
                 v-if="allowUpdate(data)"
-                text
-                size="small"
+                icon="pi-pencil"
                 :label="resource === 'rates' ? 'Corregir' : 'Editar'"
                 @click="openEditor(data)"
               />
-              <Button
+              <TableAction
                 v-if="allowStatus(data)"
-                text
-                size="small"
-                severity="secondary"
+                :icon="data.active ? 'pi-box' : 'pi-refresh'"
                 :label="data.active ? 'Archivar' : 'Reactivar'"
                 :loading="changingStatus === data.id"
                 :disabled="Boolean(changingStatus)"
@@ -325,7 +401,7 @@ onMounted(() => void load());
             </div>
           </template>
         </Column>
-      </DataTable>
+      </ErpDataTable>
     </section>
 
     <Dialog
@@ -342,17 +418,13 @@ onMounted(() => void load());
         {{ textField(editing, 'currencyCode') }}. Al guardar, se creará una versión nueva y se
         archivará la anterior.
       </p>
-      <ChangePasswordForm v-if="editingPassword" v-model:busy="saving" prefix="editor-password">
-        <Button
-          label="Volver a editar"
-          type="button"
-          severity="secondary"
-          outlined
-          :disabled="saving"
-          @click="showPasswordEditor(false)"
-        />
-      </ChangePasswordForm>
-      <form v-else novalidate class="record-form" @submit.prevent="submit">
+      <ChangePasswordForm
+        v-if="editingPassword"
+        v-model:busy="saving"
+        prefix="editor-password"
+        external-actions
+      />
+      <form id="edit-record-form" v-else novalidate class="record-form" @submit.prevent="submit">
         <RecordFields
           v-model="draft"
           :fields="fields"
@@ -361,7 +433,26 @@ onMounted(() => void load());
           prefix="edit-record"
         />
         <Message v-if="saveError" severity="error">{{ saveError }}</Message>
-        <div class="record-form-actions">
+      </form>
+      <template #footer>
+        <template v-if="editingPassword">
+          <Button
+            label="Volver a editar"
+            type="button"
+            severity="secondary"
+            outlined
+            :disabled="saving"
+            @click="showPasswordEditor(false)"
+          />
+          <Button
+            type="submit"
+            form="editor-password-form"
+            label="Cambiar contraseña"
+            :loading="saving"
+            :disabled="saving"
+          />
+        </template>
+        <template v-else>
           <Button
             v-if="editingOwnAccount"
             id="record-change-password"
@@ -374,15 +465,22 @@ onMounted(() => void load());
             @click="showPasswordEditor(true)"
           />
           <Button
+            type="button"
             label="Cancelar"
             severity="secondary"
             outlined
             :disabled="saving"
             @click="editorVisible = false"
           />
-          <Button label="Guardar" type="submit" :loading="saving" :disabled="saving" />
-        </div>
-      </form>
+          <Button
+            type="submit"
+            form="edit-record-form"
+            label="Guardar"
+            :loading="saving"
+            :disabled="saving"
+          />
+        </template>
+      </template>
     </Dialog>
 
     <Dialog
@@ -399,7 +497,7 @@ onMounted(() => void load());
         </div>
         <div>
           <dt>Estado</dt>
-          <dd>{{ detail.active ? 'Activo' : 'Archivado' }}</dd>
+          <dd>{{ statusLabel(detail.active) }}</dd>
         </div>
         <div v-if="resource === 'customers' || resource === 'suppliers'">
           <dt>Dirección</dt>
@@ -422,6 +520,11 @@ onMounted(() => void load());
           <dd>{{ timeLabel(textField(detail, 'archivedAt')) }}</dd>
         </div>
       </dl>
+      <template v-if="stockDestination" #footer>
+        <RouterLink :to="stockDestination" class="p-button p-component p-button-outlined">
+          <i class="pi pi-box" aria-hidden="true" /> Ver existencias
+        </RouterLink>
+      </template>
     </Dialog>
   </AppShell>
 </template>

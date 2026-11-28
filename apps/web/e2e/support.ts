@@ -9,7 +9,7 @@ import { createDatabase } from '../../api/src/database.js';
 const root = '/api/v1';
 const origin = { Origin: 'http://localhost:4173' };
 
-export async function staff(role: 'SUPERUSER' | 'ADMIN' | 'SELLER') {
+export async function staff(role: 'SUPERUSER' | 'ADMIN' | 'SELLER' | 'INVENTORY') {
   const databaseUrl = process.env.E2E_DATABASE_URL;
   if (!databaseUrl || !new URL(databaseUrl).pathname.endsWith('_e2e'))
     throw new Error('Falta una base dedicada para las pruebas E2E.');
@@ -53,7 +53,7 @@ export async function login(page: Page, user: Awaited<ReturnType<typeof staff>>)
   await hidePassword.press('Enter');
   await expect(password).toHaveAttribute('type', 'password');
   await page.getByRole('button', { name: 'Acceder al sistema', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Panel de operaciones' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Resumen de operaciones' })).toBeVisible({
     timeout: 15_000,
   });
 }

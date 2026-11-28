@@ -4,7 +4,9 @@ import type { FinanceEntryConfirmation, FinanceEntryPreview } from '@max-sport/s
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
 import Message from 'primevue/message';
-import Textarea from 'primevue/textarea';
+import FormTextarea from '../components/FormTextarea.vue';
+import FormFeedback from '../components/FormFeedback.vue';
+import FormLabel from '../components/FormLabel.vue';
 import { useConfirm } from 'primevue/useconfirm';
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -14,7 +16,7 @@ import PageHeading from '../components/PageHeading.vue';
 import FinanceCategoryManager from '../finance/FinanceCategoryManager.vue';
 import FinanceCategorySelect from '../finance/FinanceCategorySelect.vue';
 import { confirmFinanceEntry, previewFinanceEntry } from '../finance/service';
-import { browserTimeZone, localDateInput } from '../master-data/field-types';
+import { browserTimeZone, fieldIssueMessages, localDateInput } from '../master-data/field-types';
 import { asDate, failureMessage, formatMoney, operationKey } from '../purchasing/form';
 import { tenderDraft, tenderInput } from '../sales/form';
 import TenderFields from '../sales/TenderFields.vue';
@@ -45,6 +47,7 @@ const destination = ref(tenderDraft());
 const editingCategories = ref(false);
 const categoryVersion = ref(0);
 const error = ref('');
+const fieldErrors = ref<Record<string, string>>({});
 const calculating = ref(false);
 const posting = ref(false);
 const quote = ref<{ data: FinanceEntryPreview; key: string }>();
@@ -75,8 +78,13 @@ watch(editingCategories, (value) => {
 
 async function calculate() {
   if (calculating.value || attempt.value) return;
+  fieldErrors.value = {};
   if (!payload.value.success) {
-    error.value = payload.value.error.issues[0]?.message ?? 'Revisa los datos del movimiento.';
+    const issues = payload.value.error.issues;
+    fieldErrors.value = fieldIssueMessages(issues);
+    const visibleFields = ['occurredAt', 'description', 'reference', 'categoryId'];
+    error.value =
+      issues.find(({ path }) => !visibleFields.some((field) => field === path[0]))?.message ?? '';
     return;
   }
   const entry = payload.value.data;
@@ -161,24 +169,37 @@ function requestConfirmation() {
             </select>
           </div>
           <div class="field">
-            <label for="finance-entry-at">Fecha del movimiento</label>
+            <FormLabel for="finance-entry-at" required>Fecha del movimiento</FormLabel>
             <InputText
               id="finance-entry-at"
               v-model="occurredAt"
               type="datetime-local"
+              aria-required="true"
               aria-describedby="finance-entry-tz"
+              :invalid="Boolean(fieldErrors.occurredAt)"
               fluid
             />
-            <small id="finance-entry-tz" class="sale-muted">{{ browserTimeZone }}</small>
+            <FormFeedback
+              id="finance-entry-tz"
+              :error="fieldErrors.occurredAt"
+              :hint="browserTimeZone"
+            />
           </div>
         </div>
         <div v-if="kind === 'EXPENSE'" class="field">
-          <label for="finance-entry-category">Categoría de gasto</label>
+          <FormLabel id="finance-category-label" for="finance-entry-category" required
+            >Categoría de gasto</FormLabel
+          >
           <FinanceCategorySelect
             :key="categoryVersion"
             id="finance-entry-category"
             v-model="categoryId"
+            labelled-by="finance-category-label"
+            :described-by="fieldErrors.categoryId ? 'finance-category-error' : undefined"
+            :invalid="Boolean(fieldErrors.categoryId)"
+            required
           />
+          <FormFeedback id="finance-category-error" :error="fieldErrors.categoryId" />
           <button
             v-if="session.can('finance.categories.manage')"
             type="button"
@@ -196,14 +217,35 @@ function requestConfirmation() {
           </select>
         </div>
         <div class="field">
-          <label for="finance-description">{{
+          <FormLabel for="finance-description" required>{{
             kind === 'ADJUSTMENT' ? 'Motivo del ajuste' : 'Concepto'
-          }}</label>
-          <Textarea id="finance-description" v-model="description" rows="2" maxlength="500" fluid />
+          }}</FormLabel>
+          <FormTextarea
+            id="finance-description"
+            v-model="description"
+            rows="2"
+            maxlength="500"
+            aria-required="true"
+            :invalid="Boolean(fieldErrors.description)"
+            :aria-describedby="fieldErrors.description ? 'finance-description-error' : undefined"
+          />
+          <FormFeedback id="finance-description-error" :error="fieldErrors.description" />
         </div>
         <div class="field">
           <label for="finance-reference">Referencia opcional</label>
-          <InputText id="finance-reference" v-model="reference" maxlength="120" fluid />
+          <InputText
+            id="finance-reference"
+            v-model="reference"
+            maxlength="120"
+            :invalid="Boolean(fieldErrors.reference)"
+            :aria-describedby="fieldErrors.reference ? 'finance-reference-error' : undefined"
+            fluid
+          />
+          <FormFeedback
+            v-if="fieldErrors.reference"
+            id="finance-reference-error"
+            :error="fieldErrors.reference"
+          />
         </div>
         <div class="pos-tender">
           <TenderFields

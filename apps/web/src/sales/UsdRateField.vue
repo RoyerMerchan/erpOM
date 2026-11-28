@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { inputCurrencyLabel } from '../master-data/field-types';
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
 import Message from 'primevue/message';
@@ -48,7 +49,7 @@ async function applyLatest() {
 
 <template>
   <div class="field sale-rate">
-    <label :for="id">1 USD equivale a {{ currency }}</label>
+    <label :for="id">1 USD equivale a {{ inputCurrencyLabel(currency) }}</label>
     <div class="sale-rate-input">
       <InputText :id="id" v-model="model" inputmode="decimal" maxlength="31" fluid />
       <Button

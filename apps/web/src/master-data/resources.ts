@@ -16,7 +16,12 @@ import { browserTimeZone, localDateInput, nestedRow, textField, timeLabel } from
 import type { Field, FieldValue, FormValues } from './field-types';
 import type { ResourceRow } from './service';
 
-type DisplayColumn = { label: string; value: (row: ResourceRow) => string };
+type DisplayColumn = {
+  key?: string;
+  label: string;
+  value: (row: ResourceRow) => string;
+  numeric?: boolean;
+};
 type Catalog = {
   title: string;
   createLabel: string;
@@ -27,9 +32,11 @@ type Catalog = {
   editSchema?: ZodType<unknown>;
 };
 
-const textColumn = (key: string, label: string): DisplayColumn => ({
+const textColumn = (key: string, label: string, numeric = false): DisplayColumn => ({
+  key,
   label,
   value: (row) => textField(row, key) || '—',
+  numeric,
 });
 const contactFields: Field[] = [
   { key: 'name', label: 'Nombre', required: true, max: 160 },
@@ -73,7 +80,7 @@ export const catalogs: Record<ResourceKey, Catalog> = {
     searchLabel: 'Buscar por modelo o marca',
     columns: [
       textColumn('name', 'Modelo'),
-      { label: 'Marca', value: (row) => textField(nestedRow(row, 'brand'), 'name') },
+      { key: 'brand', label: 'Marca', value: (row) => textField(nestedRow(row, 'brand'), 'name') },
       textColumn('description', 'Descripción'),
     ],
     schema: modelInput,
@@ -84,19 +91,20 @@ export const catalogs: Record<ResourceKey, Catalog> = {
     ],
   },
   variants: {
-    title: 'Códigos por talla',
+    title: 'Tallas y SKU',
     createLabel: 'Preparar talla de catálogo',
     searchLabel: 'Buscar por modelo, marca, talla o SKU',
     columns: [
-      { label: 'Modelo', value: (row) => textField(nestedRow(row, 'model'), 'name') },
+      { key: 'model', label: 'Modelo', value: (row) => textField(nestedRow(row, 'model'), 'name') },
       {
+        key: 'brand',
         label: 'Marca',
         value: (row) => textField(nestedRow(nestedRow(row, 'model'), 'brand'), 'name'),
       },
-      { label: 'Talla', value: (row) => String(row.size) },
+      { label: 'Talla', numeric: true, value: (row) => String(row.size) },
       textColumn('sku', 'SKU'),
       textColumn('color', 'Color'),
-      textColumn('salePriceUsd', 'Precio USD'),
+      textColumn('salePriceUsd', 'Precio USD', true),
     ],
     schema: variantInput,
     fields: [
@@ -162,7 +170,7 @@ export const catalogs: Record<ResourceKey, Catalog> = {
     searchLabel: 'Buscar por moneda o autor',
     columns: [
       textColumn('currencyCode', 'Moneda'),
-      textColumn('unitsPerUsd', 'Unidades por USD'),
+      textColumn('unitsPerUsd', 'Unidades por USD', true),
       { label: 'Vigente desde', value: (row) => timeLabel(textField(row, 'effectiveAt')) },
       { label: 'Registrada', value: (row) => timeLabel(textField(row, 'createdAt')) },
       { label: 'Autor', value: (row) => textField(nestedRow(row, 'createdBy'), 'displayName') },
@@ -195,7 +203,7 @@ export const catalogs: Record<ResourceKey, Catalog> = {
       textColumn('displayName', 'Nombre'),
       textColumn('username', 'Usuario'),
       textColumn('email', 'Correo electrónico'),
-      { label: 'Rol', value: (row) => textField(nestedRow(row, 'role'), 'label') },
+      { key: 'role', label: 'Rol', value: (row) => textField(nestedRow(row, 'role'), 'label') },
       {
         label: 'Acceso',
         value: (row) =>

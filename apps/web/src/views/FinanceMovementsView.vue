@@ -3,13 +3,12 @@ import { financeLedgerFilterLabels, financeReportQuery } from '@max-sport/shared
 import type { FinanceLedgerQuery, FinanceLedgerRow, FinanceWindow } from '@max-sport/shared';
 import Button from 'primevue/button';
 import Column from 'primevue/column';
-import DataTable from 'primevue/datatable';
-import InputText from 'primevue/inputtext';
-import Message from 'primevue/message';
+import ErpDataTable from '../components/ErpDataTable.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import AppShell from '../components/AppShell.vue';
 import PageHeading from '../components/PageHeading.vue';
+import TableSearch from '../components/TableSearch.vue';
 import SectionLinks from '../components/SectionLinks.vue';
 import FinanceCategoryManager from '../finance/FinanceCategoryManager.vue';
 import FinanceCategorySelect from '../finance/FinanceCategorySelect.vue';
@@ -87,6 +86,13 @@ function apply() {
   };
   void load(applied.value, 1);
 }
+function clearFilters() {
+  draft.value = financeFiltersDraft();
+  filter.value = undefined;
+  category.value = null;
+  q.value = '';
+  apply();
+}
 onMounted(apply);
 watch(managing, (visible) => {
   if (!visible) categoryRevision.value++;
@@ -95,7 +101,6 @@ watch(managing, (visible) => {
 
 <template>
   <AppShell>
-    <SectionLinks />
     <header class="module-heading">
       <div>
         <PageHeading :title="heading" />
@@ -121,66 +126,71 @@ watch(managing, (visible) => {
         </RouterLink>
       </div>
     </header>
-
-    <form class="sale-panel finance-filter" role="search" @submit.prevent="apply">
-      <FinanceFilters v-model="draft" dates-only />
-      <details
-        class="finance-filter-extra"
-        :open="Boolean(initial.success && (initial.data.accountId || initial.data.currencyCode))"
-      >
-        <summary>Más filtros</summary>
-        <FinanceFilters v-model="draft" accounts-only />
-        <div class="finance-fields">
-          <div class="field">
-            <label for="journal-q">Referencia, concepto o cuenta</label>
-            <InputText id="journal-q" v-model="q" maxlength="120" fluid />
-          </div>
-          <div v-if="view !== 'expenses'" class="field">
-            <label for="journal-kind">Tipo de movimiento</label>
-            <select id="journal-kind" v-model="filter" class="sale-native-select">
-              <option :value="undefined">Todos</option>
-              <option v-for="[value, label] in options" :key="value" :value="value">
-                {{ label }}
-              </option>
-            </select>
-          </div>
-          <div v-else class="field">
-            <label for="journal-category">Categoría de gasto</label>
-            <FinanceCategorySelect
-              :key="categoryRevision"
-              id="journal-category"
-              v-model="category"
-              include-archived
-              clearable
-            />
-          </div>
-        </div>
-      </details>
-      <Button
-        type="submit"
-        label="Filtrar"
-        icon="pi pi-filter"
-        variant="outlined"
-        :loading="loading"
-        :aria-busy="loading"
-      />
-    </form>
+    <SectionLinks />
 
     <section class="records-panel" aria-label="Registro de movimientos">
+      <form class="finance-filter table-toolbar" role="search" @submit.prevent="apply">
+        <FinanceFilters v-model="draft" dates-only />
+        <div class="field">
+          <label for="journal-q">Referencia, concepto o cuenta</label>
+          <TableSearch
+            id="journal-q"
+            v-model="q"
+            maxlength="120"
+            placeholder="Referencia, concepto o cuenta"
+          />
+        </div>
+        <details
+          class="finance-filter-extra"
+          :open="Boolean(initial.success && (initial.data.accountId || initial.data.currencyCode))"
+        >
+          <summary>Más filtros</summary>
+          <FinanceFilters v-model="draft" accounts-only />
+          <div class="finance-fields">
+            <div v-if="view !== 'expenses'" class="field">
+              <label for="journal-kind">Tipo de movimiento</label>
+              <select id="journal-kind" v-model="filter" class="sale-native-select">
+                <option :value="undefined">Todos</option>
+                <option v-for="[value, label] in options" :key="value" :value="value">
+                  {{ label }}
+                </option>
+              </select>
+            </div>
+            <div v-else class="field">
+              <label for="journal-category">Categoría de gasto</label>
+              <FinanceCategorySelect
+                :key="categoryRevision"
+                id="journal-category"
+                v-model="category"
+                include-archived
+                clearable
+              />
+            </div>
+          </div>
+        </details>
+        <Button
+          type="submit"
+          label="Filtrar"
+          icon="pi pi-filter"
+          variant="outlined"
+          :loading="loading"
+        />
+        <Button label="Limpiar" type="button" severity="secondary" text @click="clearFilters" />
+      </form>
+
       <p class="finance-table-note">
         USD histórico es el equivalente en dólares con la tasa guardada al registrar el movimiento.
       </p>
-      <Message v-if="error" severity="error" class="records-message">
-        {{ error }}
-        <button type="button" class="inline-action" @click="load(applied, page)">Reintentar</button>
-      </Message>
-      <DataTable
+      <ErpDataTable
+        empty-title="Sin movimientos para estos filtros"
+        :error="error"
+        @retry="load(applied, page)"
         :value="items"
         :loading="loading"
         :rows="limit"
         :total-records="total"
         :first="(page - 1) * limit"
-        :paginator="total > limit"
+        :paginator="total > 0"
         :table-style="{ minWidth: '60rem' }"
         data-key="id"
         lazy
@@ -190,11 +200,6 @@ watch(managing, (visible) => {
         }"
         @page="load(applied, $event.page + 1)"
       >
-        <template #empty
-          ><p class="records-empty" role="status">
-            {{ loading ? 'Cargando movimientos…' : 'No hay movimientos para estos filtros.' }}
-          </p></template
-        >
         <Column header="Fecha y responsable"
           ><template #body="{ data }">
             <div class="finance-table-label">
@@ -217,7 +222,7 @@ watch(managing, (visible) => {
           </template></Column
         >
         <Column field="accountName" header="Cuenta" />
-        <Column header="Importe original"
+        <Column header="Importe original" header-class="table-number" body-class="table-number"
           ><template #body="{ data }">
             <strong :class="{ 'finance-in': data.direction === 'IN' }"
               >{{ data.direction === 'IN' ? '+' : '−'
@@ -225,7 +230,7 @@ watch(managing, (visible) => {
             >
           </template></Column
         >
-        <Column header="Tasa por USD"
+        <Column header="Tasa por USD" header-class="table-number" body-class="table-number"
           ><template #body="{ data }">{{
             formatMoney(data.unitsPerUsd, data.currencyCode)
           }}</template></Column
@@ -236,7 +241,7 @@ watch(managing, (visible) => {
             }}{{ formatMoney(data.amountUsd, 'USD') }}</template
           ></Column
         >
-      </DataTable>
+      </ErpDataTable>
     </section>
     <FinanceCategoryManager v-if="session.can('finance.categories.manage')" v-model="managing" />
   </AppShell>

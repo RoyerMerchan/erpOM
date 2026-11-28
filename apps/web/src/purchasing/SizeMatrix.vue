@@ -1,13 +1,16 @@
 <script setup lang="ts">
+import type { InventoryRow, PurchasePreview } from '@max-sport/shared';
 import Button from 'primevue/button';
-import Checkbox from 'primevue/checkbox';
 import InputText from 'primevue/inputtext';
 import Select from 'primevue/select';
-import { computed, reactive } from 'vue';
-import type { PurchasePreview } from '@max-sport/shared';
+import { computed, reactive, ref, watch } from 'vue';
+import FormLabel from '../components/FormLabel.vue';
+import { inputCurrencyLabel } from '../master-data/field-types';
 import LookupSelect from '../master-data/LookupSelect.vue';
+import { useSessionStore } from '../stores/session';
 import { formatMoney } from './form';
 import type { ModelGroup } from './form';
+import { getInventory } from './service';
 
 const props = defineProps<{
   index: number;
@@ -17,6 +20,7 @@ const props = defineProps<{
 }>();
 defineEmits<{ remove: [] }>();
 const group = defineModel<ModelGroup>({ required: true });
+const session = useSessionStore();
 const bulk = reactive({ quantity: '', cost: '', price: '' });
 const modeOptions = [
   { value: 'existing', label: 'Modelo existente' },
@@ -26,17 +30,75 @@ const brandOptions = [
   { value: 'existing', label: 'Marca existente' },
   { value: 'new', label: 'Crear marca' },
 ];
-const checked = computed(() => group.value.rows.filter(({ selected }) => selected).length);
+const selectedRows = computed(() => group.value.rows.filter(({ selected }) => selected));
 const fieldId = (key: string) => group.value.key + '-' + key;
+const modelId = computed(() =>
+  group.value.modelMode === 'existing' &&
+  session.can('inventory.read') &&
+  typeof group.value.modelId === 'string'
+    ? group.value.modelId
+    : '',
+);
+const stock = ref<InventoryRow[]>([]);
+const stockLoading = ref(false);
+const stockError = ref(false);
+const stockRetry = ref(0);
+
+watch(
+  [modelId, stockRetry],
+  async ([id], _, onCleanup) => {
+    stock.value = [];
+    stockError.value = false;
+    stockLoading.value = Boolean(id);
+    if (!id) return;
+
+    let current = true;
+    onCleanup(() => {
+      current = false;
+    });
+    const rows: InventoryRow[] = [];
+    try {
+      for (let page = 1; current; page++) {
+        const result = await getInventory({ modelId: id, limit: '100', page: String(page) });
+        if (!current) return;
+        rows.push(...result.items);
+        if (!result.items.length || rows.length >= result.total) break;
+      }
+      if (current) stock.value = rows;
+    } catch {
+      if (current) stockError.value = true;
+    } finally {
+      if (current) stockLoading.value = false;
+    }
+  },
+  { immediate: true },
+);
+
+const colorKey = (color: string | null) =>
+  (color ?? '').normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase();
+const stockBySize = computed(() => {
+  const color = colorKey(group.value.color);
+  return new Map(
+    stock.value.filter((item) => colorKey(item.color) === color).map((item) => [item.size, item]),
+  );
+});
+const sizeOptions = computed(() =>
+  group.value.rows.map((row) => ({ row, stock: stockBySize.value.get(row.size) })),
+);
+
+function sizeStockLabel(item: InventoryRow) {
+  if (!item.active) return 'Archivada';
+  if (item.available === 0) return 'Agotada';
+  return item.available === 1 ? '1 disponible' : item.available + ' disponibles';
+}
 
 function markAll() {
-  const mark = checked.value !== 17;
+  const mark = selectedRows.value.length !== group.value.rows.length;
   for (const row of group.value.rows) row.selected = mark;
 }
 
 function applyBulk() {
-  for (const row of group.value.rows) {
-    if (!row.selected) continue;
+  for (const row of selectedRows.value) {
     if (bulk.quantity.trim()) row.quantity = bulk.quantity;
     if (bulk.cost.trim()) row.cost = bulk.cost;
     if (bulk.price.trim()) row.price = bulk.price;
@@ -75,18 +137,27 @@ function estimate(size: number) {
         />
       </div>
       <div v-if="group.modelMode === 'existing'" class="record-field">
-        <label :id="fieldId('model-label')" :for="fieldId('model')">Marca y modelo</label>
+        <FormLabel :id="fieldId('model-label')" :for="fieldId('model')" required
+          >Marca y modelo</FormLabel
+        >
         <LookupSelect
           :id="fieldId('model')"
           v-model="group.modelId"
           :labelled-by="fieldId('model-label')"
           resource="models"
+          required
         />
       </div>
       <template v-else>
         <div class="record-field">
-          <label :for="fieldId('name')">Nombre del modelo</label>
-          <InputText :id="fieldId('name')" v-model="group.modelName" maxlength="140" fluid />
+          <FormLabel :for="fieldId('name')" required>Nombre del modelo</FormLabel>
+          <InputText
+            :id="fieldId('name')"
+            v-model="group.modelName"
+            maxlength="140"
+            aria-required="true"
+            fluid
+          />
         </div>
         <div class="record-field">
           <label :id="fieldId('brand-mode-label')" :for="fieldId('brand-mode')"
@@ -103,19 +174,21 @@ function estimate(size: number) {
           />
         </div>
         <div class="record-field">
-          <label :id="fieldId('brand-label')" :for="fieldId('brand')">Marca</label>
+          <FormLabel :id="fieldId('brand-label')" :for="fieldId('brand')" required>Marca</FormLabel>
           <LookupSelect
             v-if="group.brandMode === 'existing'"
             :id="fieldId('brand')"
             v-model="group.brandId"
             :labelled-by="fieldId('brand-label')"
             resource="brands"
+            required
           />
           <InputText
             v-else
             :id="fieldId('brand')"
             v-model="group.brandName"
             maxlength="120"
+            aria-required="true"
             fluid
           />
         </div>
@@ -126,92 +199,152 @@ function estimate(size: number) {
       </div>
     </div>
 
-    <div class="matrix-bulk">
-      <div class="matrix-bulk-top">
-        <h3>Tallas {{ checked }} de 17</h3>
+    <div class="size-section">
+      <div class="procurement-title-line">
+        <h3 :id="fieldId('sizes-heading')">Tallas y cantidades</h3>
         <Button
           type="button"
           size="small"
+          severity="secondary"
           text
-          :label="checked === 17 ? 'Desmarcar todas' : 'Marcar todas'"
+          :label="selectedRows.length === group.rows.length ? 'Desmarcar todas' : 'Marcar todas'"
           @click="markAll"
         />
       </div>
+      <div class="size-prompt">
+        <p class="record-hint">
+          {{ selectedRows.length }} de {{ group.rows.length }} tallas marcadas
+        </p>
+        <p v-if="stockLoading" class="record-hint" role="status">Consultando existencias…</p>
+        <p v-else-if="stockError" class="record-hint" role="status">
+          Existencias no disponibles.
+          <button type="button" class="inline-action" @click="stockRetry++">Reintentar</button>
+        </p>
+        <p v-else-if="modelId && !stockBySize.size" class="record-hint" role="status">
+          Sin tallas registradas para esta combinación.
+        </p>
+      </div>
+      <div class="size-options" role="group" :aria-labelledby="fieldId('sizes-heading')">
+        <div
+          v-for="{ row, stock: item } in sizeOptions"
+          :key="row.size"
+          class="size-option"
+          :class="{ 'size-option-selected': row.selected }"
+        >
+          <input
+            :id="fieldId('size-' + row.size)"
+            v-model="row.selected"
+            type="checkbox"
+            :aria-describedby="item || row.selected ? fieldId('size-note-' + row.size) : undefined"
+          />
+          <label :for="fieldId('size-' + row.size)">{{ row.size }}</label>
+          <i v-if="row.selected" class="pi pi-check size-option-check" aria-hidden="true" />
+          <div :id="fieldId('size-note-' + row.size)" class="size-option-meta">
+            <small
+              v-if="item"
+              :class="{ 'size-option-out': !item.active || item.available === 0 }"
+              >{{ sizeStockLabel(item) }}</small
+            >
+            <small v-if="row.selected" class="size-option-quantity">
+              {{ row.quantity ? row.quantity + ' a ingresar' : 'Sin cantidad' }}
+            </small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="selectedRows.length" class="matrix-bulk">
+      <h3>Valores compartidos</h3>
       <div class="matrix-bulk-fields">
-        <InputText
-          v-model="bulk.quantity"
-          aria-label="Cantidad común"
-          placeholder="Cantidad común"
-          inputmode="numeric"
-        />
-        <InputText
-          v-model="bulk.cost"
-          aria-label="Costo unitario común"
-          :placeholder="'Costo unitario ' + currency"
-          inputmode="decimal"
-        />
-        <InputText
-          v-model="bulk.price"
-          aria-label="Precio común en USD"
-          placeholder="Precio común USD"
-          inputmode="decimal"
-        />
+        <div class="record-field">
+          <label :for="fieldId('bulk-quantity')">Cantidad común</label>
+          <InputText
+            :id="fieldId('bulk-quantity')"
+            v-model="bulk.quantity"
+            inputmode="numeric"
+            fluid
+          />
+        </div>
+        <div class="record-field">
+          <label :for="fieldId('bulk-cost')">
+            Costo unitario común{{ currency ? ' (' + inputCurrencyLabel(currency) + ')' : '' }}
+          </label>
+          <InputText :id="fieldId('bulk-cost')" v-model="bulk.cost" inputmode="decimal" fluid />
+        </div>
+        <div class="record-field">
+          <label :for="fieldId('bulk-price')">Precio común en USD</label>
+          <InputText :id="fieldId('bulk-price')" v-model="bulk.price" inputmode="decimal" fluid />
+        </div>
         <Button
           type="button"
           outlined
           size="small"
           label="Aplicar a marcadas"
-          :disabled="checked === 0"
+          :disabled="!selectedRows.length"
           @click="applyBulk"
         />
       </div>
     </div>
-    <div class="size-matrix">
-      <div class="size-row size-head">
-        <span>Talla</span><span>Cantidad</span><span>Costo/par {{ currency }}</span
-        ><span>Precio USD</span>
-      </div>
-      <div
-        v-for="row in group.rows"
-        :key="row.size"
-        class="size-row"
-        :class="{ 'size-picked': row.selected }"
-      >
-        <div class="size-picker">
-          <Checkbox v-model="row.selected" :input-id="fieldId('size-' + row.size)" binary />
-          <label :for="fieldId('size-' + row.size)">{{ row.size }}</label>
-        </div>
-        <template v-if="row.selected">
-          <InputText
-            v-model="row.quantity"
-            inputmode="numeric"
-            :aria-label="'Cantidad talla ' + row.size"
-            maxlength="6"
-            fluid
-          />
-          <InputText
-            v-model="row.cost"
-            inputmode="decimal"
-            :aria-label="'Costo unitario talla ' + row.size"
-            maxlength="25"
-            fluid
-          />
-          <InputText
-            v-model="row.price"
-            inputmode="decimal"
-            :aria-label="'Precio USD talla ' + row.size"
-            maxlength="19"
-            fluid
-          />
-          <p v-if="estimate(row.size)" class="matrix-estimate">
-            {{ formatMoney(estimate(row.size)?.totalOriginal, currency) }}
-            <template v-if="estimate(row.size)?.totalUsd">
-              · {{ formatMoney(estimate(row.size)?.totalUsd, 'USD') }} ·
-              {{ formatMoney(estimate(row.size)?.unitCostUsd, 'USD/par') }}
-            </template>
-          </p>
-        </template>
-      </div>
+
+    <div v-if="selectedRows.length" class="erp-table-frame size-entry-frame">
+      <table class="erp-table size-entry-table" aria-label="Tallas seleccionadas">
+        <thead>
+          <tr>
+            <th scope="col">Talla</th>
+            <th scope="col" class="table-number">Cantidad</th>
+            <th scope="col" class="table-number">
+              Costo/par <span>{{ inputCurrencyLabel(currency) }}</span>
+            </th>
+            <th scope="col" class="table-number">Precio <span>USD</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template v-for="row in selectedRows" :key="row.size">
+            <tr>
+              <th scope="row">{{ row.size }}</th>
+              <td>
+                <InputText
+                  v-model="row.quantity"
+                  inputmode="numeric"
+                  :aria-label="'Cantidad talla ' + row.size"
+                  maxlength="6"
+                  fluid
+                />
+              </td>
+              <td>
+                <InputText
+                  v-model="row.cost"
+                  inputmode="decimal"
+                  :aria-label="'Costo unitario talla ' + row.size"
+                  maxlength="25"
+                  fluid
+                />
+              </td>
+              <td>
+                <InputText
+                  v-model="row.price"
+                  inputmode="decimal"
+                  :aria-label="'Precio USD talla ' + row.size"
+                  maxlength="19"
+                  fluid
+                />
+              </td>
+            </tr>
+            <tr v-if="estimate(row.size)" class="size-entry-estimate">
+              <td colspan="4">
+                Total talla {{ row.size }} ·
+                {{ formatMoney(estimate(row.size)?.totalOriginal, inputCurrencyLabel(currency)) }}
+                <template v-if="estimate(row.size)?.totalUsd">
+                  <template v-if="currency !== 'USD'">
+                    · {{ formatMoney(estimate(row.size)?.totalUsd, 'USD') }}
+                  </template>
+                  · {{ formatMoney(estimate(row.size)?.unitCostUsd, 'USD/par') }}
+                </template>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
     </div>
   </section>
 </template>

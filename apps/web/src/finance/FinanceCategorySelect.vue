@@ -4,7 +4,15 @@ import Select from 'primevue/select';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { getFinanceCategories } from './service';
 
-const props = defineProps<{ id: string; includeArchived?: boolean; clearable?: boolean }>();
+const props = defineProps<{
+  id: string;
+  includeArchived?: boolean;
+  clearable?: boolean;
+  labelledBy?: string;
+  describedBy?: string;
+  invalid?: boolean;
+  required?: boolean;
+}>();
 const model = defineModel<string | null>({ required: true });
 type Category = Awaited<ReturnType<typeof getFinanceCategories>>['items'][number];
 const matches = ref<Category[]>([]);
@@ -60,6 +68,9 @@ onBeforeUnmount(() => {
     option-label="label"
     option-value="id"
     :loading="loading"
+    :invalid="invalid"
+    :aria-labelledby="labelledBy"
+    :pt="{ label: { 'aria-describedby': describedBy, 'aria-required': required } }"
     :show-clear="clearable"
     :placeholder="clearable ? 'Todas' : 'Selecciona una categoría'"
     empty-message="No hay categorías disponibles."

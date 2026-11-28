@@ -12,6 +12,7 @@ import { ApiRequestError } from '../api';
 import AppShell from '../components/AppShell.vue';
 import PageHeading from '../components/PageHeading.vue';
 import SectionLinks from '../components/SectionLinks.vue';
+import { fieldIssueMessages } from '../master-data/field-types';
 import type { Field, FormValues } from '../master-data/field-types';
 import RecordFields from '../master-data/RecordFields.vue';
 import { getCurrencies, putCurrency } from '../master-data/service';
@@ -25,6 +26,7 @@ const currencies = ref<Currency[]>([]);
 const loading = ref(true);
 const error = ref('');
 const formError = ref('');
+const fieldErrors = ref<Record<string, string>>({});
 const editing = ref<Currency>();
 const formVisible = ref(false);
 const saving = ref(false);
@@ -60,6 +62,7 @@ function open(currency: Currency) {
   editing.value = currency;
   draft.value = { name: currency.name, minorUnits: currency.minorUnits, active: currency.active };
   formError.value = '';
+  fieldErrors.value = {};
   formVisible.value = true;
 }
 
@@ -81,11 +84,13 @@ async function save(code: string, input: z.output<typeof currencyInput>) {
 
 function submit() {
   const currency = editing.value;
-  if (!currency) return;
+  if (!currency || saving.value) return;
   formError.value = '';
+  fieldErrors.value = {};
   const parsed = currencyInput.safeParse(draft.value);
   if (!parsed.success) {
-    formError.value = parsed.error.issues[0]?.message ?? 'Revisa los datos.';
+    fieldErrors.value = fieldIssueMessages(parsed.error.issues);
+    formError.value = parsed.error.issues.find((issue) => !issue.path.length)?.message ?? '';
     return;
   }
   if (currency.active && !parsed.data.active) {
@@ -152,20 +157,33 @@ onMounted(load);
       :close-on-escape="!saving"
       class="record-dialog"
     >
-      <form class="record-form" novalidate @submit.prevent="submit">
-        <RecordFields v-model="draft" :fields="fields" :disabled="saving" prefix="currency" />
+      <form id="edit-currency-form" class="record-form" novalidate @submit.prevent="submit">
+        <RecordFields
+          v-model="draft"
+          :fields="fields"
+          :errors="fieldErrors"
+          :disabled="saving"
+          prefix="currency"
+        />
         <Message v-if="formError" severity="error">{{ formError }}</Message>
-        <div class="record-form-actions">
-          <Button
-            label="Cancelar"
-            severity="secondary"
-            outlined
-            :disabled="saving"
-            @click="formVisible = false"
-          />
-          <Button label="Guardar" type="submit" :disabled="saving" :loading="saving" />
-        </div>
       </form>
+      <template #footer>
+        <Button
+          type="button"
+          label="Cancelar"
+          severity="secondary"
+          outlined
+          :disabled="saving"
+          @click="formVisible = false"
+        />
+        <Button
+          type="submit"
+          form="edit-currency-form"
+          label="Guardar"
+          :loading="saving"
+          :disabled="saving"
+        />
+      </template>
     </Dialog>
   </AppShell>
 </template>
