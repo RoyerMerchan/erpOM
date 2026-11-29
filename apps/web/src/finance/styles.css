@@ -14,6 +14,24 @@
   justify-self: start;
 }
 
+.finance-report-filter {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+
+.finance-report .finance-report-filter.table-toolbar {
+  margin-block-end: 0.75rem;
+}
+
+.finance-report-filter .finance-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.5rem;
+}
+
+.finance-report-filter > .p-button {
+  min-height: var(--form-control-height);
+}
+
 .finance-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
@@ -39,7 +57,7 @@
 }
 
 .finance-filter-extra > summary {
-  color: var(--indigo);
+  color: var(--om-steel);
   font-size: 0.9rem;
   font-weight: 650;
   cursor: pointer;
@@ -79,32 +97,33 @@
 
 .finance-kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: 0.85rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.625rem;
   margin: 0;
 }
 
 .finance-kpis > div {
   min-width: 0;
-  padding: 1rem 1.05rem;
+  padding: 0.85rem;
   border: 1px solid var(--line);
-  border-radius: 0.85rem;
+  border-radius: 0.5rem;
   background: var(--surface);
 }
 
-.finance-kpis > div:first-child {
-  background: var(--navy);
-  border-color: var(--navy);
-  color: white;
+.finance-kpis > [data-tone='net'] {
+  border-color: #d6e2e9;
+  background: #f2f6f9;
 }
 
 .finance-kpis dt {
-  font-size: 0.85rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
   margin-bottom: 0.4rem;
 }
 
 .finance-kpis dd {
-  font-size: clamp(1.13rem, 2vw, 1.65rem);
+  margin: 0;
+  font-size: clamp(1.05rem, 1.9vw, 1.45rem);
   font-weight: 730;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -156,8 +175,50 @@
   overflow-wrap: anywhere;
 }
 
-.finance-in {
+.finance-in,
+.finance-kpis > [data-tone='in'] dd:not(.finance-negative) {
   color: #155d37;
+}
+
+.finance-out,
+.finance-kpis > [data-tone='out'] dd,
+.finance-kpis dd.finance-negative {
+  color: #8b442e;
+}
+
+.finance-report .module-heading .finance-period,
+.finance-table-label small {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.finance-balance-activity > span {
+  display: block;
+  font-size: 0.75rem;
+}
+
+.finance-report .sale-panel {
+  border-radius: 0.5rem;
+}
+
+@media (max-width: 620px) {
+  .section-links-finance {
+    gap: 0.15rem 0.25rem;
+  }
+
+  .section-links-finance a {
+    min-height: 2.125rem;
+    padding-inline: 0.375rem;
+    font-size: 0.8125rem;
+  }
+
+  .finance-report-filter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .finance-report .finance-kpis {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.25rem), 1fr));
+  }
 }
 
 @media (max-width: 790px) {
@@ -194,6 +255,18 @@
   .finance-daily-sheet table {
     min-width: 0 !important;
     font-size: 0.75rem;
+  }
+
+  .finance-daily-sheet .finance-balance-table {
+    container-type: normal;
+  }
+
+  .finance-daily-sheet .sale-responsive-table .sale-list-wide {
+    display: table-cell;
+  }
+
+  .finance-daily-sheet .sale-responsive-table .sale-list-compact {
+    display: none;
   }
 
   .finance-daily-sheet .finance-two-up > section {

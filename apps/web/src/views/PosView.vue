@@ -540,8 +540,8 @@ onMounted(() => void fetchProducts());
         </fieldset>
 
         <template v-if="cart.length">
-          <div class="pos-checkout-footer">
-            <div v-if="currentQuote" class="sale-totals" aria-live="polite">
+          <div v-if="currentQuote" class="pos-checkout-footer">
+            <div class="sale-totals" aria-live="polite">
               <dl>
                 <div>
                   <dt>Subtotal</dt>
@@ -607,16 +607,16 @@ onMounted(() => void fetchProducts());
                 Completa el cobro y el vuelto para confirmar.
               </p>
             </div>
-            <p v-else class="sale-muted" role="status">
+          </div>
+          <div class="pos-action-bar">
+            <Message v-if="error" severity="error" class="pos-action-feedback">{{ error }}</Message>
+            <p v-else-if="!currentQuote" class="sale-muted pos-action-feedback" role="status">
               {{
                 quote
                   ? 'Los datos cambiaron. Vuelve a calcular la venta.'
                   : 'Calcula la venta para comprobar el cobro.'
               }}
             </p>
-            <Message v-if="error" severity="error">{{ error }}</Message>
-          </div>
-          <div class="pos-action-bar">
             <dl class="pos-running-total" aria-live="polite">
               <div v-if="currentQuote">
                 <dt>Total de la venta</dt>

@@ -14,7 +14,12 @@ const links = computed(() =>
 </script>
 
 <template>
-  <nav v-if="links.length > 1" class="section-links" aria-label="Secciones del módulo">
+  <nav
+    v-if="links.length > 1"
+    class="section-links"
+    :class="{ 'section-links-finance': route.meta.area === 'finance' }"
+    aria-label="Secciones del módulo"
+  >
     <RouterLink v-for="link in links" :key="link.path" :to="link.path">{{ link.label }}</RouterLink>
   </nav>
 </template>

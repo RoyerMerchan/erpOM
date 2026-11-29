@@ -61,60 +61,8 @@
 .records-panel {
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: 1rem;
+  border-radius: 0.5rem;
   background: var(--surface);
-  box-shadow:
-    0 2px 4px #172a4d06,
-    0 12px 28px #172a4d08;
-}
-
-.records-panel .p-datatable-header-cell {
-  padding: 0.75rem 0.9rem;
-  background: #edf3fb;
-  color: #324766;
-  white-space: nowrap;
-  font-size: 0.8rem;
-}
-
-.records-panel .p-datatable-table-container {
-  scrollbar-color: #a3b3ce transparent;
-}
-
-.records-panel .p-datatable-table-container:focus-visible {
-  outline: 2px solid var(--indigo);
-  outline-offset: -2px;
-}
-
-.records-panel .p-datatable-tbody > tr > td {
-  padding: 0.75rem 0.9rem;
-  border-color: #e5ecf5;
-  color: var(--ink);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.records-panel .p-datatable-tbody > tr:not(.p-datatable-empty-message):focus-within > td {
-  background: #f3f7ff;
-}
-
-@media (hover: hover) {
-  .records-panel .p-datatable-tbody > tr:not(.p-datatable-empty-message):hover > td {
-    background: #f3f7ff;
-  }
-}
-
-.records-panel .p-datatable-tbody > tr:last-child > td {
-  border-bottom: 0;
-}
-
-.records-panel .p-datatable-column-title {
-  font-weight: 730;
-}
-
-.records-panel .p-paginator {
-  border-top: 1px solid var(--line);
-  border-radius: 0 0 1rem 1rem;
-  background: #fbfcff;
 }
 
 .records-toolbar {
@@ -123,11 +71,6 @@
   align-items: center;
   gap: 0.65rem;
   padding: 1rem;
-}
-
-.records-panel > :is(.records-toolbar, .sale-history-filters) {
-  border-radius: 1rem 1rem 0 0;
-  background: #f9fbff;
 }
 
 .records-panel > .records-toolbar {

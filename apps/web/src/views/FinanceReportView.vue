@@ -75,6 +75,25 @@ const cash = computed(() => {
       ]
     : [];
 });
+const cards = computed(() => {
+  const data = report.value;
+  if (!data) return [];
+  if (props.view === 'profit') {
+    return [
+      { label: 'Ventas netas', value: data.recognition.netSalesUsd },
+      { label: 'Gasto operativo', value: data.recognition.expensesUsd, tone: 'out' },
+      { label: 'Utilidad bruta', value: data.recognition.grossProfitUsd, tone: 'net' },
+      { label: 'Utilidad neta estimada', value: data.recognition.netProfitUsd, tone: 'net' },
+    ].filter(({ value }) => value !== undefined);
+  }
+  return [
+    { label: 'Ventas netas de la tienda', value: data.recognition.netSalesUsd },
+    { label: 'Entradas de caja', value: data.cash.cashInUsd, tone: 'in' },
+    { label: 'Egresos de caja', value: data.cash.cashOutUsd, tone: 'out' },
+    { label: 'Cobros y anticipos', value: data.cash.collectedUsd },
+    { label: 'Flujo de caja operativo', value: data.cash.cashFlowUsd, tone: 'net' },
+  ];
+});
 
 async function load() {
   const current = ++version;
@@ -108,18 +127,18 @@ onBeforeUnmount(() => {
 
 <template>
   <AppShell>
-    <div :class="{ 'finance-daily-sheet': view === 'daily' && !!report }">
-      <div class="finance-screen-only"><SectionLinks /></div>
+    <div class="finance-report" :class="{ 'finance-daily-sheet': view === 'daily' && !!report }">
       <header class="module-heading">
         <div>
           <PageHeading :title="heading" />
-          <p v-if="dates">{{ dates }}</p>
+          <p v-if="dates" class="finance-period">{{ dates }}</p>
         </div>
         <div class="sale-actions finance-screen-only">
           <Button
             v-if="view === 'daily' && report"
             label="Imprimir reporte"
             icon="pi pi-print"
+            severity="secondary"
             variant="outlined"
             @click="printReport"
           />
@@ -132,20 +151,19 @@ onBeforeUnmount(() => {
           </RouterLink>
         </div>
       </header>
+      <div class="finance-screen-only"><SectionLinks /></div>
 
-      <form class="sale-panel finance-filter finance-screen-only" @submit.prevent="load">
+      <form
+        class="records-panel finance-filter finance-report-filter table-toolbar finance-screen-only"
+        aria-label="Filtros financieros"
+        @submit.prevent="load"
+      >
         <FinanceFilters
           v-model="filters"
           :daily="view === 'daily'"
           :dates-only="view === 'profit'"
         />
-        <Button
-          type="submit"
-          label="Consultar"
-          icon="pi pi-filter"
-          variant="outlined"
-          :loading="loading"
-        />
+        <Button type="submit" label="Consultar" severity="secondary" outlined :loading="loading" />
       </form>
       <Message v-if="error" severity="error" class="activity-message">
         {{ error }} <button type="button" class="inline-action" @click="load">Reintentar</button>
@@ -153,22 +171,12 @@ onBeforeUnmount(() => {
       <p v-else-if="loading && !report" class="sale-muted" role="status">Cargando reporte…</p>
 
       <div v-if="report" class="finance-stack" :aria-busy="loading">
-        <dl v-if="view !== 'profit'" class="finance-kpis">
-          <div>
-            <dt>Ventas netas de la tienda</dt>
-            <dd>{{ formatMoney(report.recognition.netSalesUsd, 'USD') }}</dd>
-          </div>
-          <div>
-            <dt>Cobros y anticipos</dt>
-            <dd>{{ formatMoney(report.cash.collectedUsd, 'USD') }}</dd>
-          </div>
-          <div>
-            <dt>Egresos de caja</dt>
-            <dd>{{ formatMoney(report.cash.cashOutUsd, 'USD') }}</dd>
-          </div>
-          <div>
-            <dt>Flujo de caja operativo</dt>
-            <dd>{{ formatMoney(report.cash.cashFlowUsd, 'USD') }}</dd>
+        <dl class="finance-kpis" aria-label="Indicadores financieros en USD">
+          <div v-for="card in cards" :key="card.label" :data-tone="card.tone">
+            <dt>{{ card.label }}</dt>
+            <dd :class="{ 'finance-negative': card.value?.startsWith('-') }">
+              {{ formatMoney(card.value, 'USD') }}
+            </dd>
           </div>
         </dl>
 

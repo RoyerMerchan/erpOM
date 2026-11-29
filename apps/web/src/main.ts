@@ -24,17 +24,17 @@ import { useSessionStore } from './stores/session';
 const preset = definePreset(Aura, {
   semantic: {
     primary: {
-      50: '{blue.50}',
-      100: '{blue.100}',
-      200: '{blue.200}',
-      300: '{blue.300}',
-      400: '{blue.400}',
-      500: '{blue.500}',
-      600: '{blue.600}',
-      700: '{blue.700}',
-      800: '{blue.800}',
-      900: '{blue.900}',
-      950: '{blue.950}',
+      50: '#f2f6f9',
+      100: '#e9f0f5',
+      200: '#d6e2e9',
+      300: '#b9cbd8',
+      400: '#96adbf',
+      500: '#7494ac',
+      600: '#557991',
+      700: '#45647d',
+      800: '#385469',
+      900: '#29465c',
+      950: '#1b3041',
     },
     colorScheme: {
       light: {

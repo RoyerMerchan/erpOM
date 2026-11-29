@@ -49,8 +49,8 @@ function axis(date: string) {
     <header class="sale-panel-header">
       <h3 :id="id">{{ trend.label }}</h3>
       <div v-if="!compact || hasData" class="analytics-legend">
-        <span><i class="analytics-current" aria-hidden="true"></i> Actual</span>
-        <span><i class="analytics-previous" aria-hidden="true"></i> Anterior</span>
+        <span><i class="analytics-current" aria-hidden="true"></i> Período actual</span>
+        <span><i class="analytics-previous" aria-hidden="true"></i> Período anterior</span>
       </div>
     </header>
     <p v-if="!hasData" class="analytics-empty sale-muted">

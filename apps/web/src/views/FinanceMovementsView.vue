@@ -22,6 +22,7 @@ import {
   sourceRoute,
 } from '../finance/form';
 import { getFinanceLedger } from '../finance/service';
+import { inputCurrencyLabel } from '../master-data/field-types';
 import { usePagedList } from '../master-data/usePagedList';
 import { formatMoney } from '../purchasing/form';
 import { useSessionStore } from '../stores/session';
@@ -128,7 +129,7 @@ watch(managing, (visible) => {
     </header>
     <SectionLinks />
 
-    <section class="records-panel" aria-label="Registro de movimientos">
+    <section class="records-panel sale-responsive-panel" aria-label="Registro de movimientos">
       <form class="finance-filter table-toolbar" role="search" @submit.prevent="apply">
         <FinanceFilters v-model="draft" dates-only />
         <div class="field">
@@ -157,10 +158,11 @@ watch(managing, (visible) => {
               </select>
             </div>
             <div v-else class="field">
-              <label for="journal-category">Categoría de gasto</label>
+              <label id="journal-category-label" for="journal-category">Categoría de gasto</label>
               <FinanceCategorySelect
                 :key="categoryRevision"
                 id="journal-category"
+                labelled-by="journal-category-label"
                 v-model="category"
                 include-archived
                 clearable
@@ -182,6 +184,7 @@ watch(managing, (visible) => {
         USD histórico es el equivalente en dólares con la tasa guardada al registrar el movimiento.
       </p>
       <ErpDataTable
+        class="sale-responsive-table"
         empty-title="Sin movimientos para estos filtros"
         :error="error"
         @retry="load(applied, page)"
@@ -191,7 +194,6 @@ watch(managing, (visible) => {
         :total-records="total"
         :first="(page - 1) * limit"
         :paginator="total > 0"
-        :table-style="{ minWidth: '60rem' }"
         data-key="id"
         lazy
         scrollable
@@ -200,7 +202,10 @@ watch(managing, (visible) => {
         }"
         @page="load(applied, $event.page + 1)"
       >
-        <Column header="Fecha y responsable"
+        <Column
+          header="Fecha y responsable"
+          header-class="sale-list-wide"
+          body-class="sale-list-wide"
           ><template #body="{ data }">
             <div class="finance-table-label">
               {{ financeMoment(data.occurredAt, window?.timezone ?? 'America/Caracas')
@@ -218,24 +223,54 @@ watch(managing, (visible) => {
               <span v-if="data.reference || data.description">{{
                 data.reference || data.description
               }}</span>
+              <small class="sale-list-compact">
+                {{ data.accountName }} ·
+                {{ financeMoment(data.occurredAt, window?.timezone ?? 'America/Caracas') }}
+              </small>
+              <small class="sale-list-compact">{{ data.actorName }}</small>
             </div>
           </template></Column
         >
-        <Column field="accountName" header="Cuenta" />
+        <Column
+          field="accountName"
+          header="Cuenta"
+          header-class="sale-list-wide"
+          body-class="sale-list-wide"
+        />
         <Column header="Importe original" header-class="table-number" body-class="table-number"
           ><template #body="{ data }">
-            <strong :class="{ 'finance-in': data.direction === 'IN' }"
+            <strong :class="data.direction === 'IN' ? 'finance-in' : 'finance-out'"
               >{{ data.direction === 'IN' ? '+' : '−'
-              }}{{ formatMoney(data.amountOriginal, data.currencyCode) }}</strong
+              }}{{
+                formatMoney(data.amountOriginal, inputCurrencyLabel(data.currencyCode))
+              }}</strong
             >
+            <small
+              v-if="data.currencyCode !== 'USD'"
+              class="sale-list-compact sale-list-amount-note"
+            >
+              {{ data.direction === 'IN' ? '+' : '−' }}{{ formatMoney(data.amountUsd, 'USD') }}
+            </small>
+            <small
+              v-if="data.currencyCode !== 'USD'"
+              class="sale-list-compact sale-list-amount-note"
+            >
+              1 USD = {{ formatMoney(data.unitsPerUsd, inputCurrencyLabel(data.currencyCode)) }}
+            </small>
           </template></Column
         >
-        <Column header="Tasa por USD" header-class="table-number" body-class="table-number"
+        <Column
+          header="Tasa por USD"
+          header-class="table-number sale-list-wide"
+          body-class="table-number sale-list-wide"
           ><template #body="{ data }">{{
-            formatMoney(data.unitsPerUsd, data.currencyCode)
+            formatMoney(data.unitsPerUsd, inputCurrencyLabel(data.currencyCode))
           }}</template></Column
         >
-        <Column header="USD histórico"
+        <Column
+          header="USD histórico"
+          header-class="table-number sale-list-wide"
+          body-class="table-number sale-list-wide"
           ><template #body="{ data }"
             >{{ data.direction === 'IN' ? '+' : '−'
             }}{{ formatMoney(data.amountUsd, 'USD') }}</template

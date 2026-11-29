@@ -59,12 +59,12 @@ onMounted(() => void request());
       class="finance-kpis finance-debt-kpi"
       aria-live="polite"
     >
-      <div>
+      <div data-tone="net">
         <dt>Saldo pendiente {{ applied ? 'de la búsqueda' : 'total' }}</dt>
         <dd>{{ formatMoney(pending, 'USD') }}</dd>
       </div>
     </dl>
-    <section class="records-panel" aria-label="Documentos con saldo">
+    <section class="records-panel sale-responsive-panel" aria-label="Documentos con saldo">
       <form class="records-toolbar table-toolbar" role="search" @submit.prevent="search">
         <div class="records-search">
           <TableSearch
@@ -78,6 +78,7 @@ onMounted(() => void request());
         <Button label="Limpiar" type="button" severity="secondary" text @click="clearFilters" />
       </form>
       <ErpDataTable
+        class="sale-responsive-table"
         empty-title="Sin documentos con saldo"
         :error="error"
         @retry="request(page)"
@@ -87,7 +88,6 @@ onMounted(() => void request());
         :total-records="total"
         :first="(page - 1) * limit"
         :paginator="total > 0"
-        :table-style="{ minWidth: '49rem' }"
         data-key="id"
         lazy
         scrollable
@@ -98,36 +98,67 @@ onMounted(() => void request());
       >
         <Column header="Documento"
           ><template #body="{ data }">
-            <RouterLink
-              class="inline-action"
-              :to="{
-                name: payables ? 'purchase-detail' : 'layaway-detail',
-                params: { id: data.id },
-              }"
-              >{{ data.number }}</RouterLink
-            >
+            <div class="sale-document">
+              <RouterLink
+                class="inline-action"
+                :to="{
+                  name: payables ? 'purchase-detail' : 'layaway-detail',
+                  params: { id: data.id },
+                }"
+                >{{ data.number }}</RouterLink
+              >
+              <strong class="sale-list-compact">{{ data.partyName }}</strong>
+              <small class="sale-list-compact">{{ moment(data.occurredAt) }}</small>
+              <small v-if="!payables && data.dueAt" class="sale-list-compact"
+                >Vence {{ moment(data.dueAt) }}</small
+              >
+              <small v-if="!payables && data.overdue" class="sale-list-compact activity-overdue"
+                >Vencido</small
+              >
+            </div>
           </template></Column
         >
-        <Column field="partyName" :header="payables ? 'Proveedor' : 'Cliente'" />
-        <Column header="Fecha"
+        <Column
+          field="partyName"
+          :header="payables ? 'Proveedor' : 'Cliente'"
+          header-class="sale-list-wide"
+          body-class="sale-list-wide"
+        />
+        <Column header="Fecha" header-class="sale-list-wide" body-class="sale-list-wide"
           ><template #body="{ data }">{{ moment(data.occurredAt) }}</template></Column
         >
-        <Column v-if="!payables" header="Vencimiento"
+        <Column
+          v-if="!payables"
+          header="Vencimiento"
+          header-class="sale-list-wide"
+          body-class="sale-list-wide"
           ><template #body="{ data }">
             {{ data.dueAt ? moment(data.dueAt) : '—'
             }}<strong v-if="data.overdue" class="activity-overdue">Vencido</strong>
           </template></Column
         >
-        <Column header="Total" header-class="table-number" body-class="table-number"
+        <Column
+          header="Total"
+          header-class="table-number sale-list-wide"
+          body-class="table-number sale-list-wide"
           ><template #body="{ data }">{{ formatMoney(data.totalUsd, 'USD') }}</template></Column
         >
-        <Column header="Pagado" header-class="table-number" body-class="table-number"
+        <Column
+          header="Pagado"
+          header-class="table-number sale-list-wide"
+          body-class="table-number sale-list-wide"
           ><template #body="{ data }">{{ formatMoney(data.paidUsd, 'USD') }}</template></Column
         >
         <Column header="Saldo por liquidar" header-class="table-number" body-class="table-number"
-          ><template #body="{ data }"
-            ><strong>{{ formatMoney(data.balanceUsd, 'USD') }}</strong></template
-          ></Column
+          ><template #body="{ data }">
+            <strong>{{ formatMoney(data.balanceUsd, 'USD') }}</strong>
+            <small class="sale-list-compact sale-list-amount-note"
+              >Total {{ formatMoney(data.totalUsd, 'USD') }}</small
+            >
+            <small class="sale-list-compact sale-list-amount-note"
+              >Pagado {{ formatMoney(data.paidUsd, 'USD') }}</small
+            >
+          </template></Column
         >
       </ErpDataTable>
     </section>

@@ -99,7 +99,7 @@ onBeforeUnmount(() => {
 
 <template>
   <AppShell>
-    <div :class="{ dashboard }">
+    <div :class="dashboard ? 'dashboard' : 'analytics-reports'">
       <header class="module-heading analytics-heading" :class="{ 'dashboard-heading': dashboard }">
         <div>
           <PageHeading
@@ -132,15 +132,22 @@ onBeforeUnmount(() => {
         >
           Ver reportes <i class="pi pi-arrow-up-right" aria-hidden="true" />
         </RouterLink>
-        <div v-else-if="session.can('analytics.export')" class="sale-actions">
+        <div
+          v-else-if="session.can('analytics.export')"
+          class="analytics-exports"
+          role="group"
+          aria-label="Exportar informe"
+        >
           <Button
             v-for="format in ['CSV', 'XLSX', 'PDF'] as const"
             :key="format"
             type="button"
-            :label="'Descargar ' + format"
+            :label="format"
+            :aria-label="'Descargar ' + format"
             icon="pi pi-download"
             size="small"
-            variant="outlined"
+            severity="secondary"
+            outlined
             :disabled="!result || loading || !!exporting"
             :loading="exporting === format"
             @click="exportFile(format)"
@@ -164,7 +171,7 @@ onBeforeUnmount(() => {
         v-model="draft"
         :section
         :busy="loading"
-        :compact="dashboard"
+        compact
         @apply="refresh"
         @clear="clear"
       />

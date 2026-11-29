@@ -90,12 +90,24 @@ watch(
       :quote-at="quoteAt"
       v-model="draft.rate"
     />
-    <div v-if="!change && !hideReference" class="field">
-      <label :for="draft.key + '-reference'">Referencia del cobro</label>
-      <InputText :id="draft.key + '-reference'" v-model="draft.reference" maxlength="120" fluid />
-    </div>
+    <component
+      :is="showMethod ? 'details' : 'div'"
+      v-if="!change && !hideReference"
+      :class="{ 'tender-cashier-reference': showMethod }"
+    >
+      <summary v-if="showMethod">
+        Referencia del cobro<span v-if="draft.reference"> · Agregada</span>
+      </summary>
+      <div class="field">
+        <label :for="draft.key + '-reference'">Referencia del cobro</label>
+        <InputText :id="draft.key + '-reference'" v-model="draft.reference" maxlength="120" fluid />
+      </div>
+    </component>
   </div>
-  <dl v-if="(showMethod && kind) || quote" class="tender-cashier-summary">
+  <dl
+    v-if="(showMethod && kind) || (quote && quote.currencyCode !== 'USD')"
+    class="tender-cashier-summary"
+  >
     <div v-if="showMethod && kind">
       <dt>Método</dt>
       <dd>{{ accountKindLabels[kind] }}</dd>

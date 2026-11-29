@@ -12,7 +12,7 @@
   --surface: #fff;
   --canvas: #f1f5fb;
   --line: #dbe4f0;
-  --indigo: #2056bf;
+  --indigo: var(--om-steel);
   --om-dark-canvas: #080c12;
   --om-dark-base: #0b121c;
   --om-dark-panel: #11161e;
@@ -37,8 +37,21 @@ button:not(:disabled) {
 
 a:focus-visible,
 button:focus-visible {
-  outline: 2px solid #2865d4;
+  outline: 2px solid var(--om-steel);
   outline-offset: 3px;
+}
+
+.p-toast {
+  max-inline-size: calc(100vw - 2rem);
+}
+
+.p-toast-top-right {
+  inset-inline-end: 1rem;
+}
+
+.p-toast .p-toast-message {
+  border-radius: 0.5rem;
+  box-shadow: 0 0.375rem 1rem #15233718;
 }
 
 .om-store-emblem {

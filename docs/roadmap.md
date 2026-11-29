@@ -128,6 +128,17 @@ Trabajar en orden según [los prompts por fase](02_PROMPTS_POR_FASES.md). Cada p
 - Pasaron `pnpm lint`, `pnpm build`, 28 pruebas de `pnpm test`, 31 de integración y los 6 casos de Playwright en Edge con PostgreSQL dedicado. La entrada de 2 pares en talla 38 y 1 en talla 39 mostró 240.000 COP y 60,00 USD con la tasa registrada de 4.000 COP por USD. La reposición conservó el SKU y aumentó el saldo de uno a tres pares. Se comprobaron también la visibilidad de costos y el acceso a las acciones según el rol.
 - La prueba móvil volvió a pasar tras ajustar el ancho final de Inventario. Los encabezados Talla y Disponibles caben en una línea y ambos listados se pueden leer a 360 px sin desplazamiento horizontal.
 
+## Ventas, punto de venta y apartados
+
+- El POS muestra búsqueda y tallas a la izquierda, y cliente, carrito y cobros a la derecha cuando hay espacio. En móvil se apilan y el listado enlaza al carrito. El resumen distingue el subtotal estimado del total calculado e indica cuándo los datos requieren volver a calcular.
+- Los cobros muestran el método de la cuenta, el importe original, la tasa y su equivalente en USD. Las cifras de la vista previa se ocultan al cambiar los datos. El saldo pendiente y el vuelto se destacan junto a la acción de confirmar.
+- Ventas y Apartados reúnen cliente, documento e importes en filas adaptables. En el detalle de Apartados se priorizan saldo, estado, tallas e historial de abonos. El detalle de Ventas separa los movimientos monetarios del comprobante, cuyo contenido y salida se conservan.
+
+## Cierre visual de Finanzas, Reportes y OM ERP
+
+- Finanzas usa tarjetas compactas y agrupa importes originales, equivalencias históricas y datos de cuenta para móvil. Reportes conserva sus datos, filtros y exportaciones en el tema común.
+- La suite de Edge incluyó la revisión de 44 rutas y cinco diálogos entre 360 y 1920 px, conciliación de tarjetas financieras, descargas y paginación real de Clientes. Los resultados y pendientes están en el [informe final de interfaz](../OM-ERP-UI-UX-FINAL-REPORT.md).
+
 ## Superusuario
 
 - El rol de superusuario se asigna desde operaciones. Solo el titular ve su ficha y sus accesos en el directorio, el selector de vendedores y la auditoría de cuentas. La interfaz de usuarios bloquea la asignación del rol y protege la ficha frente a cambios de otras cuentas.

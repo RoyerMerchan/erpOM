@@ -117,13 +117,19 @@ const seller = computed({
       <summary v-if="!compact">Filtros avanzados</summary>
       <div class="finance-fields">
         <div v-if="people && session.can('sales.read.all')" class="field">
-          <label :for="id + '-seller'">Vendedor</label>
-          <OperatorSelect :id="id + '-seller'" v-model="seller" placeholder="Todos" />
+          <label :id="id + '-seller-label'" :for="id + '-seller'">Vendedor</label>
+          <OperatorSelect
+            :id="id + '-seller'"
+            :labelled-by="id + '-seller-label'"
+            v-model="seller"
+            placeholder="Todos"
+          />
         </div>
         <div v-if="people && session.can('customers.read')" class="field">
-          <label :for="id + '-customer'">Cliente</label>
+          <label :id="id + '-customer-label'" :for="id + '-customer'">Cliente</label>
           <LookupSelect
             :id="id + '-customer'"
+            :labelled-by="id + '-customer-label'"
             v-model="model.customerId"
             resource="customers"
             include-archived
@@ -133,9 +139,10 @@ const seller = computed({
         </div>
         <template v-if="product">
           <div v-if="session.can('brands.read')" class="field">
-            <label :for="id + '-brand'">Marca</label>
+            <label :id="id + '-brand-label'" :for="id + '-brand'">Marca</label>
             <LookupSelect
               :id="id + '-brand'"
+              :labelled-by="id + '-brand-label'"
               v-model="model.brandId"
               resource="brands"
               include-archived
@@ -144,9 +151,10 @@ const seller = computed({
             />
           </div>
           <div v-if="session.can('models.read')" class="field">
-            <label :for="id + '-model'">Modelo</label>
+            <label :id="id + '-model-label'" :for="id + '-model'">Modelo</label>
             <LookupSelect
               :id="id + '-model'"
+              :labelled-by="id + '-model-label'"
               v-model="model.modelId"
               resource="models"
               include-archived
@@ -163,9 +171,10 @@ const seller = computed({
           </div>
         </template>
         <div v-if="sectionIs('PURCHASES') && session.can('suppliers.read')" class="field">
-          <label :for="id + '-supplier'">Proveedor</label>
+          <label :id="id + '-supplier-label'" :for="id + '-supplier'">Proveedor</label>
           <LookupSelect
             :id="id + '-supplier'"
+            :labelled-by="id + '-supplier-label'"
             v-model="model.supplierId"
             resource="suppliers"
             include-archived
@@ -175,9 +184,10 @@ const seller = computed({
         </div>
         <template v-if="money">
           <div v-if="session.can('accounts.read')" class="field">
-            <label :for="id + '-account'">Cuenta</label>
+            <label :id="id + '-account-label'" :for="id + '-account'">Cuenta</label>
             <LookupSelect
               :id="id + '-account'"
+              :labelled-by="id + '-account-label'"
               v-model="model.accountId"
               resource="accounts"
               include-archived
@@ -186,9 +196,10 @@ const seller = computed({
             />
           </div>
           <div v-if="session.can('currencies.read')" class="field">
-            <label :for="id + '-currency'">Moneda</label>
+            <label :id="id + '-currency-label'" :for="id + '-currency'">Moneda</label>
             <LookupSelect
               :id="id + '-currency'"
+              :labelled-by="id + '-currency-label'"
               v-model="model.currencyCode"
               resource="currencies"
               include-archived

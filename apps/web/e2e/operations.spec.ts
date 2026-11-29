@@ -24,6 +24,7 @@ import {
 import { calendarDate } from '../../api/dist/finance/calendar.js';
 import { decimal } from '../../api/dist/purchasing/money.js';
 import { formatValue } from '../src/analytics/form';
+import { formatMoney } from '../src/purchasing/form';
 import {
   choose,
   create,
@@ -40,6 +41,7 @@ test('concilia una compra COP, una venta mixta, un apartado y una devolución', 
   page,
   browser,
 }, testInfo) => {
+  test.setTimeout(120_000);
   const administrator = await staff('ADMIN');
   const key = administrator.key;
   const model = 'Legend QA ' + key;
@@ -200,6 +202,11 @@ test('concilia una compra COP, una venta mixta, un apartado y una devolución', 
   await choose(page, tender(0).getByLabel('Cuenta de cobro'), cop.name, cop.name);
   await tender(0).getByLabel('Importe en COP').fill('160000');
   await tender(0).getByLabel('1 USD equivale a COP').fill('4000');
+  const reference = tender(0).locator('summary').filter({ hasText: 'Referencia del cobro' });
+  await reference.click();
+  await tender(0).getByLabel('Referencia del cobro', { exact: true }).fill(key);
+  await reference.click();
+  await expect(tender(0).getByLabel('Referencia del cobro', { exact: true })).toBeHidden();
   await page.getByRole('button', { name: 'Agregar cobro' }).click();
   await choose(page, tender(1).getByLabel('Cuenta de cobro'), ves.name, ves.name);
   await tender(1).getByLabel('Importe en Bs (VES)').fill('2000');
@@ -244,7 +251,8 @@ test('concilia una compra COP, una venta mixta, un apartado y una devolución', 
   await tender(1).getByLabel('Importe en Bs (VES)').fill('2000');
   await page.getByRole('button', { name: 'Calcular venta' }).click();
   await page.setViewportSize({ width: 360, height: 800 });
-  await expect(catalog.getByRole('link', { name: /Ver carrito/ })).toBeVisible();
+  await catalog.getByRole('link', { name: /Ver carrito/ }).click();
+  await expect(checkout.getByRole('heading', { name: 'Carrito' })).toBeInViewport();
   const horizontalOverflow = () =>
     page.locator('html').evaluate((root) => root.scrollWidth - root.clientWidth);
   await expect.poll(horizontalOverflow).toBeLessThanOrEqual(1);
@@ -259,6 +267,7 @@ test('concilia una compra COP, una venta mixta, un apartado y una devolución', 
   const confirmation = await completed;
   const sale = await parse(confirmation, saleDetailSchema, 201);
   expect(sale.customerName).toBe(customer.name);
+  expect(sale.tenders.find(({ currencyCode }) => currencyCode === 'COP')?.reference).toBe(key);
   expect(sale).toMatchObject({ totalUsd: '90.00', cogsUsd: '41.00', grossProfitUsd: '49.00' });
   expect(sale.tenders.map(({ currencyCode, amountUsd }) => [currencyCode, amountUsd])).toEqual([
     ['COP', '40.00'],
@@ -302,7 +311,7 @@ test('concilia una compra COP, una venta mixta, un apartado y una devolución', 
     (await read(api, '/finance/report', financeReportSchema, range)).recognition.salesCount,
   ).toBe(initial.recognition.salesCount + 1);
   const layawayPath = '/layaways/' + layaway.id;
-  await page.goto(layawayPath);
+  await page.goto('/apartados/' + layaway.id);
   await expect(page.getByText('Saldo pendiente', { exact: true }).locator('..')).toContainText(
     '40,00 USD',
   );
@@ -413,6 +422,36 @@ test('concilia una compra COP, una venta mixta, un apartado y una devolución', 
     expect(audit.items.some((event) => event.entityId === id)).toBe(true);
   }
 
+  await page.goto('/finanzas');
+  const financeFilters = page.getByRole('form', { name: 'Filtros financieros' });
+  await financeFilters.getByLabel('Período', { exact: true }).selectOption('RANGE');
+  await financeFilters.getByLabel('Desde', { exact: true }).fill(dates.from);
+  await financeFilters.getByLabel('Hasta', { exact: true }).fill(dates.to);
+  const appliedFinance = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/v1/finance/report' && url.searchParams.get('period') === 'RANGE';
+  });
+  await financeFilters.getByRole('button', { name: 'Consultar', exact: true }).click();
+  expect((await appliedFinance).ok()).toBe(true);
+  const financeCards = page.locator('.finance-kpis');
+  for (const [label, value] of [
+    ['Ventas netas de la tienda', actual.recognition.netSalesUsd],
+    ['Entradas de caja', actual.cash.cashInUsd],
+    ['Egresos de caja', actual.cash.cashOutUsd],
+    ['Cobros y anticipos', actual.cash.collectedUsd],
+    ['Flujo de caja operativo', actual.cash.cashFlowUsd],
+  ] as const) {
+    await expect(financeCards.getByText(label, { exact: true }).locator('..')).toContainText(
+      formatMoney(value, 'USD'),
+    );
+  }
+  await page.goto('/finanzas/diario');
+  await expect(page.getByRole('button', { name: 'Imprimir reporte' })).toBeVisible();
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.getByRole('columnheader', { name: 'Saldo inicial' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Imprimir reporte' })).toBeHidden();
+  await page.emulateMedia({ media: null });
+
   const dashboardFilter = { ...range, interval: 'DAY' };
   const dashboard = await read(api, '/analytics', analyticsResponseSchema, dashboardFilter);
   await page.goto('/dashboard?' + new URLSearchParams(dashboardFilter).toString());
@@ -500,6 +539,18 @@ test('concilia una compra COP, una venta mixta, un apartado y una devolución', 
   const csv = await reportDownload;
   expect(csv.suggestedFilename()).toMatch(/^reporte-sales-.+\.csv$/);
   expect(await readFile(await csv.path(), 'utf8')).toContain('Ventas netas');
+  for (const [format, prefix] of [
+    ['XLSX', 'PK'],
+    ['PDF', '%PDF-'],
+  ] as const) {
+    const reportFile = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Descargar ' + format, exact: true }).click();
+    const exported = await reportFile;
+    expect(exported.suggestedFilename()).toMatch(
+      new RegExp('^reporte-sales-.+\\.' + format.toLowerCase() + '$'),
+    );
+    expect((await readFile(await exported.path(), 'latin1')).startsWith(prefix)).toBe(true);
+  }
 
   await page.goto('/catalogo');
   const catalogDownload = page.waitForEvent('download');
