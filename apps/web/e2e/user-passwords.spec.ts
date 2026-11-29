@@ -94,7 +94,8 @@ test('el superusuario puede cambiar su contraseña y restablecer la de otra cuen
   await expect(displayName).toHaveValue(originalName);
   const temporary = editor.getByLabel('Nueva contraseña temporal');
   await expect(temporary).toHaveValue('');
-  await temporary.fill('qa-' + randomUUID());
+  await expect(temporary).toHaveAccessibleDescription(/Al menos 8 caracteres/);
+  await temporary.fill(randomUUID().slice(0, 8));
   const save = editor.getByRole('button', { name: 'Guardar' });
   let saveRequests = 0;
   let resumeSave!: () => void;

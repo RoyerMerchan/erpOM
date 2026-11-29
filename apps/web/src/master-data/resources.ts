@@ -6,6 +6,7 @@ import {
   modelInput,
   rateInput,
   rateRevisionInput,
+  temporaryPasswordMinLength,
   userCreateInput,
   userUpdateInput,
   variantInput,
@@ -64,6 +65,8 @@ const sizes = Array.from({ length: 17 }, (_, index) => ({
   value: index + 28,
   label: String(index + 28),
 }));
+
+const temporaryPasswordHelp = `Al menos ${temporaryPasswordMinLength} caracteres. El usuario deberá cambiarla al entrar.`;
 
 export const catalogs: Record<ResourceKey, Catalog> = {
   brands: {
@@ -230,7 +233,7 @@ export const catalogs: Record<ResourceKey, Catalog> = {
         autocomplete: 'new-password',
         required: true,
         max: 128,
-        help: 'Al menos 15 caracteres. El usuario deberá cambiarla al entrar.',
+        help: temporaryPasswordHelp,
       },
     ],
   },
@@ -263,7 +266,7 @@ export function editorFields(
             {
               ...field,
               label: 'Nueva contraseña temporal',
-              help: 'Completa este campo para restablecer el acceso. Al menos 15 caracteres. El usuario deberá cambiarla al entrar.',
+              help: `Completa este campo para restablecer el acceso. ${temporaryPasswordHelp}`,
               required: false,
               omitEmpty: true,
             },

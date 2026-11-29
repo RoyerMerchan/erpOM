@@ -97,7 +97,11 @@ const staffProfile = z.object({
   email: emailSchema,
   roleCode: roleCodeSchema,
 });
-const temporaryPasswordSchema = passwordSchema.min(15, 'Usa al menos 15 caracteres.');
+export const temporaryPasswordMinLength = 8;
+const temporaryPasswordSchema = passwordSchema.min(
+  temporaryPasswordMinLength,
+  `Usa al menos ${temporaryPasswordMinLength} caracteres.`,
+);
 export const userCreateInput = staffProfile.extend({ temporaryPassword: temporaryPasswordSchema });
 export const userUpdateInput = staffProfile.extend({
   username: usernameSchema.optional(),

@@ -36,7 +36,7 @@ Los recursos son `brands`, `models`, `variants`, `customers`, `suppliers`, `acco
 
 `salePriceUsd` y `unitsPerUsd` son cadenas decimales. El alta de tasa recibe `currencyCode`, `unitsPerUsd` y `effectiveAt` con zona. La corrección recibe el importe y la nueva fecha efectiva, conserva la moneda, archiva el original y enlaza la versión nueva mediante `replacesId`. La lista conserva fecha efectiva, fecha de creación, autor y estado de archivo.
 
-`POST /users` exige `displayName`, `username`, `email`, `roleCode` y `temporaryPassword`. El nombre de usuario es único y se guarda en minúsculas. La búsqueda en `GET /users` incluye el nombre de usuario. En `PUT /users/:id`, `username` y `temporaryPassword` son opcionales. Si se asigna una contraseña temporal, la persona debe cambiarla antes de operar. Los cambios de usuario, rol, correo, contraseña y estado de archivo revocan las sesiones de la cuenta afectada.
+`POST /users` exige `displayName`, `username`, `email`, `roleCode` y `temporaryPassword`. El nombre de usuario es único y se guarda en minúsculas. La búsqueda en `GET /users` incluye el nombre de usuario. En `PUT /users/:id`, `username` y `temporaryPassword` son opcionales. Al crear una cuenta o restablecer su acceso, la contraseña temporal requiere al menos 8 caracteres. La persona debe cambiarla antes de operar. Los cambios de usuario, rol, correo, contraseña y estado de archivo revocan las sesiones de la cuenta afectada.
 
 ## Fase 2
 

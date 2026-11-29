@@ -4,6 +4,8 @@ import {
   permissionDefinitions,
   rateInput,
   shopInput,
+  userCreateInput,
+  userUpdateInput,
   variantInput,
 } from '@max-sport/shared';
 import { describe, expect, it } from 'vitest';
@@ -69,6 +71,22 @@ describe('reglas de datos maestros', () => {
         newPassword: 'misma-contrasena-001',
       }).success,
     ).toBe(false);
+  });
+
+  it('exige al menos 8 caracteres para la contraseña temporal al crear o restablecer el acceso', () => {
+    const profile = {
+      displayName: 'Operador de prueba',
+      username: 'operador',
+      email: 'operador@example.test',
+      roleCode: 'SELLER',
+    };
+
+    for (const schema of [userCreateInput, userUpdateInput]) {
+      expect(schema.safeParse({ ...profile, temporaryPassword: 'Tmp!202' }).success).toBe(false);
+      expect(schema.safeParse({ ...profile, temporaryPassword: 'Tmp!2026' }).success).toBe(true);
+    }
+    expect(userCreateInput.safeParse(profile).success).toBe(false);
+    expect(userUpdateInput.safeParse(profile).success).toBe(true);
   });
 });
 
