@@ -158,3 +158,16 @@ Trabajar en orden según [los prompts por fase](02_PROMPTS_POR_FASES.md). Cada p
 - Inventario y Compras abren el mismo formulario. En el detalle de existencias, **Agregar más pares** carga la talla y el precio de venta. Al confirmar se registra la recepción en Compras y se suman los pares en Inventario.
 - Pasaron `pnpm lint`, las 28 pruebas de `pnpm test` y `pnpm build`. En Edge y la base dedicada de QA se confirmó que una reposición de dos pares sobre un par existente conservó el SKU, dejó tres pares disponibles y registró una compra nueva.
 - A 360 px se verificaron la ayuda, la compra de dos tallas y los saldos resultantes. La prueba móvil completa quedó pendiente al agotar el tiempo de espera del selector de clientes en Apartados.
+
+## Revisión adaptable del ERP
+
+- El buscador del POS responde al ancho del panel de productos. La recepción presenta cada talla como un grupo de campos etiquetados y ajusta el resumen al ancho del área de trabajo. Compras compacta sus columnas cuando la tabla dispone de menos espacio.
+- En teléfonos estrechos, Existencias muestra la talla junto al producto para dar más espacio al nombre y al precio. Los filtros de Inicio agrupan Aplicar y Limpiar. El menú y los formularios amplían sus controles en dispositivos táctiles. El desplazamiento del contenido reserva el espacio de la cabecera fija.
+- Pasaron `pnpm lint`, las 29 pruebas de `pnpm test` y `pnpm build`. En PostgreSQL dedicado pasaron 30 de 31 pruebas de integración en la primera ejecución. El caso de cobro mixto agotó el límite de 5 segundos y pasó al repetirlo aisladamente con un límite de 15 segundos.
+- Pasaron los seis casos seleccionados de Playwright en Edge sobre la compilación local. La matriz midió 44 rutas a diez anchos de 320 a 1920 px sin desbordamiento horizontal de página. Los cinco diálogos quedaron dentro de la ventana en las 60 comprobaciones, incluidas las dimensiones de 320 × 430 y 667 × 375 px. Las capturas y la matriz quedaron en `.local/responsive-qa/final-results`.
+
+## Operación por modelo, talla y color
+
+- **Inventario → Tallas** reúne los precios y alertas de cada combinación. Las pantallas operativas, los comprobantes y los reportes muestran marca, modelo, talla y color. La API genera el código interno al preparar una talla y conserva el de las reposiciones para mantener el historial.
+- Pasaron `pnpm lint`, las 29 pruebas de `pnpm test` y `pnpm build`. En PostgreSQL dedicado pasaron 30 de 31 pruebas de integración en la primera ejecución. La prueba de conciliación agotó el límite de 20 segundos y pasó al repetirla con un límite de 60 segundos.
+- En Edge pasó la creación de una talla desde el formulario y la reposición de una talla existente. Se comprobaron el precio, el saldo y el enlace desde Tallas a sus existencias.

@@ -49,6 +49,10 @@
   margin-top: 1rem;
 }
 
+.workspace-content:has(.purchase-entry-layout) {
+  container: purchase-entry / inline-size;
+}
+
 .purchase-entry-layout {
   display: grid;
   gap: 1rem;
@@ -84,7 +88,7 @@
   margin-top: 0.65rem;
 }
 
-@media (min-width: 1240px) {
+@container purchase-entry (min-width: 60rem) {
   .purchase-entry-layout {
     grid-template-columns: minmax(0, 1fr) minmax(17rem, 26%);
   }
@@ -213,56 +217,61 @@
 
 .matrix-bulk-fields {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   align-items: end;
   gap: 0.45rem;
 }
 
-.matrix-bulk-fields > * {
-  min-width: 0;
+.matrix-bulk-fields > .p-button {
+  min-block-size: var(--form-control-height);
 }
 
-.size-entry-frame {
-  overflow: hidden;
+.size-entry-list {
+  container: size-entry / inline-size;
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.size-entry-table {
-  table-layout: fixed;
+.size-entry-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.625rem;
+  padding: 0.625rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
 }
 
-.size-entry-table th:first-child {
-  width: 3rem;
+.size-entry-row h4 {
+  align-self: center;
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 650;
 }
 
-.size-entry-table :is(th, td) {
-  padding-inline: clamp(0.375rem, 1vw, 0.75rem);
-}
-
-.size-entry-table thead th {
-  white-space: normal;
-}
-
-.size-entry-table thead span {
-  display: block;
-  color: var(--muted);
-  font-size: 0.6875rem;
-}
-
-.size-entry-table tbody th {
-  border-color: var(--table-border);
-  background: var(--surface);
-}
-
-.size-entry-table td .p-inputtext {
-  padding-inline: 0.375rem;
+.size-entry-row .p-inputtext {
   text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 
-.size-entry-table .size-entry-estimate td {
-  height: auto;
-  padding-block: 0.3rem 0.45rem;
+.size-entry-estimate {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-block-start: 0.5rem;
+  border-block-start: 1px solid var(--line);
   color: var(--muted);
   font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+@container size-entry (min-width: 30rem) {
+  .size-entry-row {
+    grid-template-columns: 4.5rem minmax(0, 0.75fr) repeat(2, minmax(0, 1fr));
+  }
 }
 
 .purchase-totals {
@@ -308,7 +317,7 @@
 .inventory-filter-fields {
   display: grid;
   flex: 1 1 100%;
-  grid-template-columns: repeat(auto-fit, minmax(min(8.75rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(7.75rem, 100%), 1fr));
   gap: 0.65rem;
 }
 .product-cell {
@@ -317,7 +326,7 @@
   overflow-wrap: anywhere;
 }
 .product-cell > small,
-.inventory-sku,
+.inventory-meta,
 .purchase-money-secondary,
 .purchase-payment-state {
   display: block;
@@ -325,9 +334,8 @@
   color: var(--muted);
   font-size: 0.75rem;
 }
-.inventory-product-code {
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+.purchase-list-table {
+  container: purchase-list / inline-size;
 }
 .purchase-list-table .p-datatable-table {
   min-width: 41rem;
@@ -336,7 +344,7 @@
   display: none;
 }
 
-@media (max-width: 650px) {
+@container purchase-list (width < 41rem) {
   .purchase-list-table .p-datatable-table {
     min-width: 0;
     table-layout: fixed;
@@ -396,6 +404,12 @@
 .inventory-price-column {
   width: 24%;
 }
+.inventory-table {
+  container: inventory-list / inline-size;
+}
+.inventory-meta.inventory-compact-size {
+  display: none;
+}
 .inventory-table td {
   overflow-wrap: anywhere;
 }
@@ -446,9 +460,6 @@
   margin: 0;
 }
 @media (max-width: 620px) {
-  .matrix-bulk-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .inventory-table-cost {
     display: none;
   }
@@ -465,13 +476,8 @@
   .records-panel .inventory-table .p-datatable-tbody > tr > td {
     padding-inline: 0.4rem;
   }
-  .inventory-sku {
+  .inventory-meta {
     font-size: 0.6875rem;
-  }
-  .inventory-table .inventory-product-code {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .erp-data-table.inventory-table th:is(.inventory-size-column, .inventory-available-column) {
     white-space: nowrap;
@@ -488,11 +494,22 @@
   .procurement-actions {
     gap: 0.4rem;
   }
-  .matrix-bulk-fields input {
-    font-size: 0.9rem;
-    padding-inline: 0.4rem;
+}
+
+@container inventory-list (width < 24rem) {
+  .inventory-table .inventory-size-column {
+    display: none;
   }
-  .size-entry-table thead th {
-    font-size: 0.75rem;
+
+  .inventory-table .inventory-compact-size {
+    display: block;
+  }
+
+  .inventory-table .inventory-available-column {
+    width: 5.75rem;
+  }
+
+  .inventory-table .inventory-price-column {
+    width: min(27%, 6rem);
   }
 }

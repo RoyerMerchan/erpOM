@@ -45,6 +45,18 @@ function printReceipt() {
   window.print();
 }
 
+function productLabel(line: SaleDetail['items'][number]) {
+  return [line.brandName + ' ' + line.modelName, 'Talla ' + line.size, line.color]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+function discountProduct(id: string | null) {
+  if (!id) return 'Toda la venta';
+  const line = sale.value?.items.find((item) => item.id === id);
+  return line ? productLabel(line) : 'Producto';
+}
+
 function downloadReceipt() {
   const record = sale.value;
   if (!record) return;
@@ -56,18 +68,7 @@ function downloadReceipt() {
     'Vendedor · ' + record.sellerName,
     '',
     ...record.items.map(
-      (line) =>
-        line.quantity +
-        ' × ' +
-        line.brandName +
-        ' ' +
-        line.modelName +
-        ' · Talla ' +
-        line.size +
-        ' · ' +
-        line.sku +
-        ' · ' +
-        formatMoney(line.netUsd, 'USD'),
+      (line) => `${line.quantity} × ${productLabel(line)} · ${formatMoney(line.netUsd, 'USD')}`,
     ),
     '',
     'Subtotal · ' + formatMoney(record.subtotalUsd, 'USD'),
@@ -141,8 +142,8 @@ onMounted(() => void load());
             <div>
               <strong>{{ line.brandName }} {{ line.modelName }}</strong>
               <span
-                >Talla {{ line.size }}<template v-if="line.color"> · {{ line.color }}</template> ·
-                {{ line.sku }}</span
+                >Talla {{ line.size
+                }}<template v-if="line.color"> · {{ line.color }}</template></span
               >
               <span>{{ line.quantity }} × {{ formatMoney(line.unitPriceUsd, 'USD') }}</span>
             </div>
@@ -274,11 +275,7 @@ onMounted(() => void load());
           <ul class="sale-detail-list">
             <li v-for="(discount, index) in sale.discounts" :key="index">
               <div>
-                <strong>{{
-                  discount.saleItemId
-                    ? sale.items.find(({ id }) => id === discount.saleItemId)?.sku
-                    : 'Toda la venta'
-                }}</strong>
+                <strong>{{ discountProduct(discount.saleItemId) }}</strong>
                 <span>{{ description(discount) }}</span>
               </div>
               <strong>{{ formatMoney(discount.amountUsd, 'USD') }}</strong>
@@ -306,7 +303,7 @@ onMounted(() => void load());
           <ul class="sale-detail-list">
             <li v-for="line in sale.items" :key="line.id">
               <span
-                >{{ line.sku }} · {{ line.quantity }}
+                >{{ productLabel(line) }} · {{ line.quantity }}
                 {{ line.quantity === 1 ? 'par' : 'pares' }}</span
               >
               <strong>{{ formatMoney(line.cogsUsd, 'USD') }}</strong>

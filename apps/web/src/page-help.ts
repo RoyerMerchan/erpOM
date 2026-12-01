@@ -15,7 +15,7 @@ export const pageHelp: Readonly<Record<string, string>> = {
   '/inventario/agregar/:variantId?':
     'Elige marca, modelo y tallas. Al confirmar la recepción, los pares se suman a Inventario y la entrada queda en Compras.',
   '/inventario/variantes':
-    'El SKU es el código de cada modelo, talla y color. Se crea al recibir una talla nueva y se reutiliza al reponerla.',
+    'Consulta y configura el precio y la alerta de stock por modelo, talla y color. Para cargar pares, usa Agregar existencia.',
   '/inventario/modelos':
     'Registra cada modelo bajo su marca. Sus tallas se pueden agregar al recibir mercancía.',
   '/inventario/marcas': 'Crea o consulta las marcas que puedes asignar a tus modelos.',

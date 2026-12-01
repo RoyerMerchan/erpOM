@@ -5,7 +5,7 @@ export const resourcePages = [
   {
     resource: 'variants',
     path: '/inventario/variantes',
-    label: 'Tallas y SKU',
+    label: 'Tallas',
     area: 'products',
   },
   { resource: 'models', path: '/inventario/modelos', label: 'Modelos', area: 'products' },

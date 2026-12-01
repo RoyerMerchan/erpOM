@@ -106,7 +106,7 @@ const stockDestination = computed(() => {
       ? { modelId: item.id }
       : props.resource === 'brands'
         ? { brandId: item.id }
-        : { q: textField(item, 'sku') };
+        : { variantId: item.id };
   return { name: 'inventory', query };
 });
 
@@ -256,7 +256,7 @@ onMounted(() => {
         <PageHeading :title="catalog.title" />
         <p v-if="resource === 'users'">Administra las cuentas y consulta su estado de acceso.</p>
         <p v-if="resource === 'rates'">1 USD = X unidades de la moneda seleccionada.</p>
-        <p v-if="resource === 'variants'">Variantes, códigos y precios de venta por talla.</p>
+        <p v-if="resource === 'variants'">Precios de venta y alertas por modelo, talla y color.</p>
         <p v-if="resource === 'models'">Modelos de calzado y sus marcas.</p>
       </div>
       <Button
@@ -349,11 +349,12 @@ onMounted(() => {
               class="product-cell"
             >
               <strong>{{ column.value(data) }}</strong>
-              <small>{{ productBrand(data) }}</small>
-            </div>
-            <div v-else-if="resource === 'variants' && column.key === 'sku'" class="product-cell">
-              <span class="inventory-product-code">{{ data.sku }}</span>
-              <small v-if="data.color">{{ data.color }}</small>
+              <small
+                >{{ productBrand(data)
+                }}<template v-if="resource === 'variants' && data.color">
+                  · {{ data.color }}</template
+                ></small
+              >
             </div>
             <span v-else-if="resource === 'variants' && column.key === 'salePriceUsd'">
               {{ formatMoney(data.salePriceUsd, 'USD') }}

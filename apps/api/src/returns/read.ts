@@ -84,7 +84,11 @@ export async function correctionDetail(
       tenders: { orderBy: { position: 'asc' } },
       items: {
         orderBy: { position: 'asc' },
-        include: { saleItem: { select: { sku: true, modelName: true, size: true } } },
+        include: {
+          saleItem: {
+            select: { sku: true, brandName: true, modelName: true, size: true, color: true },
+          },
+        },
       },
     },
   });

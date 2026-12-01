@@ -147,12 +147,12 @@ test('la navegación y la matriz de tallas caben a 360 px', async ({ page }, tes
   await choose(page, page.getByLabel('Origen de la marca'), 'Crear marca');
   await page.getByLabel('Marca', { exact: true }).fill('Marca móvil ' + user.key);
   const sizePicker = page.getByRole('group', { name: 'Tallas y cantidades' });
-  const sizeTable = page.getByRole('table', { name: 'Tallas seleccionadas' });
-  await expect(sizeTable).toHaveCount(0);
+  const sizeEntries = page.getByRole('list', { name: 'Tallas seleccionadas' });
+  await expect(sizeEntries).toHaveCount(0);
   await page.getByRole('button', { name: 'Marcar todas', exact: true }).click();
   await expect(sizePicker.getByRole('checkbox', { checked: true })).toHaveCount(17);
   await page.getByRole('button', { name: 'Desmarcar todas', exact: true }).click();
-  await expect(sizeTable).toHaveCount(0);
+  await expect(sizeEntries).toHaveCount(0);
   await page.getByRole('checkbox', { name: '38', exact: true }).check();
   await page.getByRole('checkbox', { name: '39', exact: true }).check();
   await page.getByLabel('Cantidad común').fill('2');
@@ -160,7 +160,7 @@ test('la navegación y la matriz de tallas caben a 360 px', async ({ page }, tes
   await page.getByLabel('Precio común en USD').fill('45');
   await page.getByRole('button', { name: 'Aplicar a marcadas' }).click();
   await page.getByLabel('Cantidad talla 39').fill('1');
-  await expect(sizeTable.getByRole('rowheader')).toHaveText(['38', '39']);
+  await expect(sizeEntries.getByRole('heading')).toHaveText(['Talla 38', 'Talla 39']);
   await expect(
     sizePicker.getByRole('checkbox', { name: '39', exact: true }),
   ).toHaveAccessibleDescription('1 a ingresar');
@@ -172,7 +172,26 @@ test('la navegación y la matriz de tallas caben a 360 px', async ({ page }, tes
   const entrySummary = page.getByRole('complementary', { name: 'Resumen de la entrada' });
   await expect(entrySummary.getByText('240.000 COP', { exact: true }).first()).toBeVisible();
   await expect(entrySummary.getByText('60,00 USD', { exact: true })).toBeVisible();
-  await page.getByLabel('Cantidad talla 38').scrollIntoViewIfNeeded();
+  const size38 = sizeEntries.getByRole('group', { name: 'Talla 38', exact: true });
+  const quantity38 = size38.getByLabel('Cantidad talla 38');
+  const cost38 = size38.getByLabel('Costo unitario talla 38');
+  for (const width of [320, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    await withoutOverflow('/inventario/agregar');
+    await expect(cost38).toHaveValue('80000');
+    const quantityBox = (await quantity38.boundingBox())!;
+    const costBox = (await cost38.boundingBox())!;
+    expect(costBox.width).toBeGreaterThanOrEqual(100);
+    if (width === 320) expect(costBox.y).toBeGreaterThanOrEqual(quantityBox.y + quantityBox.height);
+    else expect(costBox.y).toBe(quantityBox.y);
+    await size38.evaluate((entry) => entry.scrollIntoView({ block: 'start' }));
+    const headerBox = (await page.getByRole('banner').boundingBox())!;
+    const entryBox = (await size38.boundingBox())!;
+    expect(entryBox.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height);
+    await size38.screenshot({ path: testInfo.outputPath('talla-38-' + width + '.png') });
+  }
+  await page.setViewportSize({ width: 360, height: 800 });
+  await quantity38.scrollIntoViewIfNeeded();
   await withoutOverflow('/inventario/agregar');
   await page.screenshot({ path: testInfo.outputPath('matriz-360.png') });
 
@@ -200,24 +219,20 @@ test('la navegación y la matriz de tallas caben a 360 px', async ({ page }, tes
   await page.screenshot({ path: testInfo.outputPath('compras-360.png') });
 
   await page.goto('/inventario');
-  await page.getByRole('textbox', { name: 'Buscar por SKU, marca o modelo' }).fill(user.key);
+  await page.getByRole('textbox', { name: 'Buscar por marca, modelo o color' }).fill(user.key);
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
   const stockTable = page.getByRole('region', { name: 'Existencias por talla' });
   await expect(stockTable.getByRole('columnheader')).toHaveText([
     'Producto',
-    'Talla',
     'Disponibles',
     'Precio',
   ]);
-  for (const name of ['Talla', 'Disponibles']) {
-    const heading = stockTable
-      .getByRole('columnheader', { name, exact: true })
-      .locator('.p-datatable-column-title');
-    expect(
-      await heading.evaluate((label) => label.getBoundingClientRect().height),
-      'Encabezado de inventario ' + name,
-    ).toBeLessThanOrEqual(20);
-  }
+  const availability = stockTable
+    .getByRole('columnheader', { name: 'Disponibles', exact: true })
+    .locator('.p-datatable-column-title');
+  expect(
+    await availability.evaluate((label) => label.getBoundingClientRect().height),
+  ).toBeLessThanOrEqual(20);
   await expect
     .poll(() => stockTable.evaluate((region) => region.scrollWidth - region.clientWidth))
     .toBeLessThanOrEqual(1);
@@ -227,9 +242,13 @@ test('la navegación y la matriz de tallas caben a 360 px', async ({ page }, tes
     ['38', '2'],
     ['39', '1'],
   ] as const) {
-    const row = received.filter({ has: page.getByRole('cell', { name: size, exact: true }) });
+    const row = received.filter({ has: page.getByText('Talla ' + size, { exact: true }) });
     await expect(row.locator('.inventory-stock-value')).toHaveText(quantity);
   }
+  await page.setViewportSize({ width: 768, height: 800 });
+  await expect(stockTable.getByRole('columnheader', { name: 'Talla', exact: true })).toBeVisible();
+  await expect(received.getByText('Talla 38', { exact: true })).toBeHidden();
+  await page.setViewportSize({ width: 360, height: 800 });
   await expect(page.locator('.inventory-table .p-datatable-mask')).toBeHidden();
   await page.screenshot({ path: testInfo.outputPath('existencias-360.png') });
   await received.getByRole('button', { name: /Ver detalle de .*talla 38/ }).click();
@@ -246,7 +265,7 @@ test('la navegación y la matriz de tallas caben a 360 px', async ({ page }, tes
   const location = page.getByRole('navigation', { name: 'Ubicación' });
   await expect(location.locator('[aria-current="page"]')).toHaveText('Nuevo apartado');
   await expect(location.locator('.workspace-parent')).toBeHidden();
-  await page.getByLabel('Modelo, marca o SKU').fill(user.key);
+  await page.getByLabel('Modelo, marca o color').fill(user.key);
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
   const selectedSize = page.getByRole('button', {
     name: 'Agregar Legend móvil ' + user.key + ', talla 38',
@@ -313,7 +332,7 @@ test('la navegación y la matriz de tallas caben a 360 px', async ({ page }, tes
 
   await page.goto('/apartados');
   const filters = page.getByRole('search', { name: 'Filtrar apartados' });
-  const search = filters.getByRole('searchbox', { name: 'Número, cliente, modelo o SKU' });
+  const search = filters.getByRole('searchbox', { name: 'Número, cliente o modelo' });
   const status = filters.getByRole('combobox', { name: 'Estado' });
   const overdue = filters.getByRole('checkbox', { name: 'Vencidos sin cerrar' });
   await search.fill('QA');

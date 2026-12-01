@@ -270,7 +270,7 @@ onMounted(() => void fetchProducts());
         </header>
         <form class="pos-search" role="search" @submit.prevent="searchProducts">
           <div class="field">
-            <label for="pos-search">Modelo, marca o SKU</label>
+            <label for="pos-search">Modelo, marca o color</label>
             <TableSearch
               id="pos-search"
               v-model="search"
@@ -309,7 +309,6 @@ onMounted(() => void fetchProducts());
                 >{{ product.brandName
                 }}<template v-if="product.color"> · {{ product.color }}</template></span
               >
-              <small class="pos-product-sku">{{ product.sku }}</small>
               <div class="pos-product-stock">
                 <span class="pos-size">Talla {{ product.size }}</span>
                 <span class="sale-muted"
@@ -391,7 +390,7 @@ onMounted(() => void fetchProducts());
                         · {{ line.product.color }}</template
                       ></small
                     >
-                    <small>Talla {{ line.product.size }} · {{ line.product.sku }}</small>
+                    <small>Talla {{ line.product.size }}</small>
                   </div>
                   <div class="field pos-quantity">
                     <label :for="'qty-' + line.product.id">Cantidad</label>

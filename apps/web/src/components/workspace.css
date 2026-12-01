@@ -1,6 +1,11 @@
+:root:has(.workspace-shell) {
+  --workspace-topbar-height: 3.625rem;
+
+  scroll-padding-block-start: calc(var(--workspace-topbar-height) + 0.75rem);
+}
+
 .workspace-shell {
   --workspace-sidebar-width: 14.75rem;
-  --workspace-topbar-height: 3.625rem;
   --workspace-inset: 1.625rem;
 
   display: grid;
@@ -406,7 +411,6 @@
 .workspace-content {
   min-inline-size: 0;
   padding: var(--workspace-inset);
-  scroll-margin-block-start: var(--workspace-topbar-height);
 }
 
 .mobile-nav-drawer.p-drawer {
@@ -441,6 +445,16 @@
 .mobile-nav-drawer .p-drawer-close-button:hover {
   background: var(--om-dark-raised);
   color: var(--om-dark-text);
+}
+
+@media (pointer: coarse) {
+  .mobile-nav-drawer :is(.navigation-link, .navigation-sign-out.p-button, .p-drawer-close-button) {
+    min-block-size: 2.75rem;
+  }
+
+  .mobile-nav-drawer .p-drawer-close-button {
+    min-inline-size: 2.75rem;
+  }
 }
 
 @media (max-width: 900px) {

@@ -169,7 +169,7 @@ test('concilia una compra COP, una venta mixta, un apartado y una devolución', 
     })
     .toBe(true);
   await page.setViewportSize(viewport);
-  await page.getByLabel('Modelo, marca o SKU').fill(model);
+  await page.getByLabel('Modelo, marca o color').fill(model);
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
   for (const size of [38, 40]) {
     await page
@@ -582,7 +582,7 @@ test('concilia una compra COP, una venta mixta, un apartado y una devolución', 
     await expect(sellerPage.getByRole('link', { name: 'Agregar existencia' })).toHaveCount(0);
     await expect(sellerPage.getByText('Costo FIFO', { exact: false })).toHaveCount(0);
     await sellerPage.goto('/inventario/variantes?nuevo=1');
-    await expect(sellerPage.getByRole('heading', { name: 'Tallas y SKU' })).toBeVisible();
+    await expect(sellerPage.getByRole('heading', { name: 'Tallas', exact: true })).toBeVisible();
     await expect(
       sellerPage.getByRole('dialog', { name: 'Preparar talla de catálogo' }),
     ).toHaveCount(0);

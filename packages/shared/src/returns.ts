@@ -51,8 +51,10 @@ export const correctionQuery = listQuerySchema.omit({ status: true, currencyCode
 const correctionLine = z.object({
   saleItemId: z.uuid(),
   sku: z.string(),
+  brandName: z.string().optional(),
   modelName: z.string(),
   size: z.number().int(),
+  color: z.string().nullable().optional(),
   condition: returnCondition,
   quantity: z.number().int(),
   creditUsd: z.string(),

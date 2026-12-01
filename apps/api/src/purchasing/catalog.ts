@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import type { PermissionCode, PurchaseInput, SessionUser } from '@max-sport/shared';
 import { writeAudit } from '../audit/write.js';
 import { HttpError } from '../http/errors.js';
 import { normalizedKey } from '../master-data/catalog.js';
+import { generateSku } from '../master-data/products.js';
 import { lockVariants } from '../inventory/stock.js';
 import type { Transaction } from './transaction.js';
 
@@ -108,7 +108,7 @@ export async function receiveVariants(
           data: {
             ...identity,
             color: group.color,
-            sku: 'MS-' + randomUUID().toUpperCase(),
+            sku: generateSku(),
             salePriceUsd: line.salePriceUsd,
           },
           select: variantSelect,

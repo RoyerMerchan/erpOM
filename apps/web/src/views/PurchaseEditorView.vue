@@ -314,7 +314,7 @@ onMounted(load);
           :title="id ? 'Editar borrador' : variantId ? 'Agregar más pares' : 'Agregar existencia'"
           :help="
             variantId
-              ? 'El producto y la talla ya están seleccionados. La entrada conserva su código y queda registrada en Compras.'
+              ? 'La talla está seleccionada. Indica los pares recibidos y su costo para registrar la entrada en Compras.'
               : undefined
           "
         />
@@ -493,7 +493,6 @@ onMounted(load);
           <p class="record-hint">
             Talla {{ restock.size }}<template v-if="restock.color"> · {{ restock.color }}</template>
           </p>
-          <p class="record-hint inventory-product-code">{{ restock.sku }}</p>
           <div class="record-fields procurement-fields">
             <div class="record-field">
               <label for="restock-quantity">Pares recibidos</label>

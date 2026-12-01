@@ -80,12 +80,12 @@ onMounted(() => void load(filters.value));
     <section class="records-panel sale-responsive-panel" aria-label="Ventas registradas">
       <form class="sale-history-filters table-toolbar" role="search" @submit.prevent="applyFilters">
         <div class="field sale-history-search">
-          <label for="history-search">Comprobante, cliente, modelo o SKU</label>
+          <label for="history-search">Comprobante, cliente o modelo</label>
           <TableSearch
             id="history-search"
             v-model="search"
             maxlength="120"
-            placeholder="Comprobante, cliente, modelo o SKU"
+            placeholder="Comprobante, cliente o modelo"
           />
         </div>
         <div class="field">

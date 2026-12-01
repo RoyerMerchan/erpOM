@@ -52,7 +52,7 @@ function returnedLines(input: CorrectionInput, original: Original) {
       throw new HttpError(
         409,
         'RETURN_LIMIT',
-        'La cantidad supera los pares aún devolubles de ' + line.sku + '.',
+        `La cantidad supera los pares aún devolubles de ${line.modelName}, talla ${line.size}.`,
       );
     }
     previous.set(saleItemId, offset + quantity);

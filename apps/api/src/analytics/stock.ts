@@ -26,9 +26,10 @@ const movementName: Record<StockMovementKind, string> = {
   SALE_RETURN_IN: 'Devolución',
 };
 type StockRow = {
+  variant_id: string;
   brand: string;
   model: string;
-  sku: string;
+  color: string | null;
   size: number;
   available: number;
   physical: number;
@@ -45,7 +46,7 @@ export async function stockBlock(
 ): Promise<AnalyticsBlock> {
   const canCost = actor.permissions.includes('costs.read');
   const filtered = Prisma.sql`inventory AS (
-    SELECT b.name AS brand, model.name AS model, model.id AS model_id, v.sku, v.size,
+    SELECT b.name AS brand, model.name AS model, model.id AS model_id, v.id AS variant_id, v.color, v.size,
       COALESCE(i.physical, 0) AS physical, COALESCE(i.reserved, 0) AS reserved,
       COALESCE(i.physical, 0) - COALESCE(i.reserved, 0) AS available,
       v.active AND model.active AND b.active AS active,
@@ -80,7 +81,7 @@ export async function stockBlock(
   `;
   const variants = await tx.$queryRaw<StockRow[]>`
     WITH ${filtered} SELECT * FROM inventory
-    ORDER BY (active AND available <= threshold) DESC, brand, model, size, sku LIMIT 100
+    ORDER BY (active AND available <= threshold) DESC, brand, model, size, color, variant_id LIMIT 100
   `;
   const lowRows = variants.filter((item) => item.active && item.available <= item.threshold);
   const exhausted = await tx.$queryRaw<
@@ -99,13 +100,17 @@ export async function stockBlock(
     {
       at: Date;
       kind: StockMovementKind;
-      sku: string;
+      variant_id: string;
+      brand: string;
+      model: string;
+      color: string | null;
       size: number;
       quantity: number;
       reserved: number;
     }[]
   >`
-    SELECT m.occurred_at AS at, m.kind::text AS kind, v.sku, v.size,
+    SELECT m.occurred_at AS at, m.kind::text AS kind, v.id AS variant_id, b.name AS brand,
+      model.name AS model, v.color, v.size,
       m.quantity_delta AS quantity, m.reserved_delta AS reserved
     FROM stock_movements m JOIN product_variants v ON v.id = m.variant_id ${variantJoins}
     WHERE m.occurred_at >= ${new Date(scope.window.from)} AND m.occurred_at < ${new Date(scope.window.to)} ${filterVariants(query)}
@@ -122,7 +127,7 @@ export async function stockBlock(
       title,
       rowCount,
       columns: [
-        cell('Modelo y SKU'),
+        cell('Producto'),
         cell('Talla', 'COUNT'),
         cell('Físico', 'COUNT'),
         cell('Reservado', 'COUNT'),
@@ -134,7 +139,7 @@ export async function stockBlock(
       rows: records.map((item) =>
         row(
           [
-            item.brand + ' · ' + item.model + ' · ' + item.sku,
+            [item.brand, item.model, item.color].filter(Boolean).join(' · '),
             quantity(item.size),
             quantity(item.physical),
             quantity(item.reserved),
@@ -149,7 +154,7 @@ export async function stockBlock(
               : 'Archivada',
             ...(canCost ? [usd(item.value)] : []),
           ],
-          target('inventory', undefined, { q: item.sku }),
+          target('inventory', undefined, { variantId: item.variant_id }),
         ),
       ),
     };
@@ -225,7 +230,7 @@ export async function stockBlock(
         columns: [
           cell('Fecha', 'TIME'),
           cell('Tipo'),
-          cell('SKU'),
+          cell('Producto'),
           cell('Talla', 'COUNT'),
           cell('Variación física', 'COUNT'),
           cell('Variación de reserva', 'COUNT'),
@@ -235,12 +240,12 @@ export async function stockBlock(
             [
               item.at.toISOString(),
               movementName[item.kind],
-              item.sku,
+              [item.brand, item.model, item.color].filter(Boolean).join(' · '),
               quantity(item.size),
               quantity(item.quantity),
               quantity(item.reserved),
             ],
-            target('inventory', undefined, { q: item.sku }),
+            target('inventory', undefined, { variantId: item.variant_id }),
           ),
         ),
       },

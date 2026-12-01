@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test';
 import { inventoryRowSchema, pageSchema, purchaseDetailSchema } from '@max-sport/shared';
 import { create, createContact, login, read, staff } from './support';
 
-const widths = [360, 390, 768, 1024, 1366, 1440, 1920];
+const widths = [320, 360, 390, 768, 900, 901, 1024, 1366, 1440, 1920];
+const screenshotWidths = new Set([320, 360, 768, 1024, 1440]);
 const routes = [
   '/dashboard',
   '/ventas/pos',
@@ -61,11 +62,17 @@ const screenshots = new Set([
   '/usuarios',
 ]);
 
-test('revisa las pantallas y diálogos del ERP en siete resoluciones', async ({
+test('revisa las pantallas y diálogos del ERP en móvil, tableta y escritorio', async ({
   page,
 }, testInfo) => {
   test.setTimeout(240_000);
-  const results: { route: string; width: number; overflow: number; dialog?: boolean }[] = [];
+  const results: {
+    route: string;
+    width: number;
+    height: number;
+    overflow: number;
+    dialog?: boolean;
+  }[] = [];
   const runtimeErrors: string[] = [];
   const details = new Map<string, string>();
   page.on('pageerror', (error) => runtimeErrors.push(error.message));
@@ -76,9 +83,9 @@ test('revisa las pantallas y diálogos del ERP en siete resoluciones', async ({
       const overflow = await page
         .locator('html')
         .evaluate((root) => root.scrollWidth - root.clientWidth);
-      results.push({ route, width, overflow });
+      results.push({ route, width, height: 900, overflow });
       expect.soft(overflow, route + ' a ' + width + ' px').toBeLessThanOrEqual(1);
-      if (screenshots.has(route)) {
+      if (screenshots.has(route) && screenshotWidths.has(width)) {
         await page.screenshot({
           path: testInfo.outputPath(route.slice(1).replaceAll('/', '-') + '-' + width + '.png'),
           animations: 'disabled',
@@ -154,6 +161,18 @@ test('revisa las pantallas y diálogos del ERP en siete resoluciones', async ({
       await check(route);
     }
 
+    await page.goto('/ventas/pos');
+    const productSearch = page.getByRole('searchbox', { name: 'Modelo, marca o color' });
+    const sizeFilter = page.getByLabel('Talla', { exact: true });
+    for (const width of [320, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const searchBox = (await productSearch.boundingBox())!;
+      const sizeBox = (await sizeFilter.boundingBox())!;
+      expect.soft(searchBox.width, 'Búsqueda del POS a ' + width + ' px').toBeGreaterThan(190);
+      if (width === 1440) expect.soft(sizeBox.y).toBe(searchBox.y);
+      else expect.soft(sizeBox.y).toBeGreaterThanOrEqual(searchBox.y + searchBox.height);
+    }
+
     for (const [route, action] of [
       ['/clientes', 'Nuevo cliente'],
       ['/proveedores', 'Nuevo proveedor'],
@@ -165,17 +184,24 @@ test('revisa las pantallas y diálogos del ERP en siete resoluciones', async ({
       await page.getByRole('button', { name: action, exact: true }).click();
       const dialog = page.getByRole('dialog');
       await expect(dialog).toBeVisible();
-      for (const width of widths) {
-        await page.setViewportSize({ width, height: 760 });
+      const dialogSizes = widths.map((width) => ({ width, height: 760 }));
+      dialogSizes.push({ width: 320, height: 430 }, { width: 667, height: 375 });
+      for (const { width, height } of dialogSizes) {
+        await page.setViewportSize({ width, height });
         const box = await dialog.boundingBox();
         const inside =
           !!box &&
           box.x >= 0 &&
           box.y >= 0 &&
           box.x + box.width <= width + 1 &&
-          box.y + box.height <= 761;
-        results.push({ route, width, overflow: 0, dialog: inside });
-        expect.soft(inside, action + ' a ' + width + ' px').toBe(true);
+          box.y + box.height <= height + 1;
+        results.push({ route, width, height, overflow: 0, dialog: inside });
+        expect.soft(inside, action + ' a ' + width + ' × ' + height + ' px').toBe(true);
+        if (height < 500 && route === '/clientes') {
+          await expect(
+            dialog.getByRole('button', { name: 'Guardar', exact: true }),
+          ).toBeInViewport();
+        }
       }
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();

@@ -30,10 +30,12 @@ function conditions(query: Query) {
     position(lower(${query.q}) in lower(v.sku)) > 0
     OR position(lower(${query.q}) in lower(m.name)) > 0
     OR position(lower(${query.q}) in lower(b.name)) > 0
+    OR position(lower(${query.q}) in lower(v.color)) > 0
   )`);
   if (query.size) filters.push(Prisma.sql`v.size = ${query.size}`);
   if (query.brandId) filters.push(Prisma.sql`b.id = ${query.brandId}::uuid`);
   if (query.modelId) filters.push(Prisma.sql`m.id = ${query.modelId}::uuid`);
+  if (query.variantId) filters.push(Prisma.sql`v.id = ${query.variantId}::uuid`);
   if (query.stock === 'LOW') filters.push(lowStock);
   if (query.stock === 'AVAILABLE') filters.push(Prisma.sql`(${valid}) AND (${available}) > 0`);
   if (query.stock === 'OUT') filters.push(Prisma.sql`(${valid}) AND (${available}) = 0`);

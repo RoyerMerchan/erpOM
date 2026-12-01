@@ -94,9 +94,9 @@ export const catalogs: Record<ResourceKey, Catalog> = {
     ],
   },
   variants: {
-    title: 'Tallas y SKU',
+    title: 'Tallas',
     createLabel: 'Preparar talla de catálogo',
-    searchLabel: 'Buscar por modelo, marca, talla o SKU',
+    searchLabel: 'Buscar por modelo, marca, talla o color',
     columns: [
       { key: 'model', label: 'Modelo', value: (row) => textField(nestedRow(row, 'model'), 'name') },
       {
@@ -105,7 +105,6 @@ export const catalogs: Record<ResourceKey, Catalog> = {
         value: (row) => textField(nestedRow(nestedRow(row, 'model'), 'brand'), 'name'),
       },
       { label: 'Talla', numeric: true, value: (row) => String(row.size) },
-      textColumn('sku', 'SKU'),
       textColumn('color', 'Color'),
       textColumn('salePriceUsd', 'Precio USD', true),
     ],
@@ -113,7 +112,6 @@ export const catalogs: Record<ResourceKey, Catalog> = {
     fields: [
       { key: 'modelId', label: 'Modelo', kind: 'select', lookup: 'models', required: true },
       { key: 'size', label: 'Talla', kind: 'select', options: sizes, required: true },
-      { key: 'sku', label: 'SKU', required: true, max: 60 },
       { key: 'color', label: 'Color', nullable: true, max: 80 },
       { key: 'salePriceUsd', label: 'Precio en USD', numericText: true, required: true },
       {

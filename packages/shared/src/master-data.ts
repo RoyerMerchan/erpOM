@@ -67,7 +67,7 @@ export const variantInput = z.object({
   modelId: z.uuid('Selecciona un modelo.'),
   size: sizeSchema,
   color: optionalText(80),
-  sku: skuSchema,
+  sku: skuSchema.optional(),
   salePriceUsd: salePriceSchema,
   lowStockThreshold: threshold.nullable(),
 });

@@ -282,9 +282,10 @@ it('guarda marca, modelo y variante, detecta SKU duplicado y registra el precio 
   const updated = await inventory
     .put(prefix + '/variants/' + created.id)
     .set('Origin', origin)
-    .send({ ...input, salePriceUsd: '31.10' })
+    .send({ ...input, sku: undefined, salePriceUsd: '31.10' })
     .expect(200);
   expect(updated.body.salePriceUsd).toBe('31.10');
+  expect(updated.body.sku).toBe(created.sku);
   const seller = await agent('SELLER')
     .get(prefix + '/variants/' + created.id)
     .expect(200);

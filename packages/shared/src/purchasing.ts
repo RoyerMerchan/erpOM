@@ -195,6 +195,7 @@ export const inventoryQuerySchema = purchaseQuerySchema.omit({ status: true }).e
   size: z.coerce.number().int().min(28).max(44).optional(),
   brandId: z.uuid().optional(),
   modelId: z.uuid().optional(),
+  variantId: z.uuid().optional(),
 });
 export const inventoryRowSchema = z.object({
   id: z.uuid(),

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { brandInput, modelInput, variantInput } from '@max-sport/shared';
 import type { z } from 'zod';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -113,8 +114,15 @@ export const models: CatalogDefinition<z.output<typeof modelInput>, Model> = {
 };
 
 function variantData(input: z.output<typeof variantInput>) {
-  return { ...input, colorKey: input.color ? nameKey(input.color, 80) : '' };
+  const { sku, ...fields } = input;
+  return {
+    ...fields,
+    ...(sku === undefined ? {} : { sku }),
+    colorKey: input.color ? nameKey(input.color, 80) : '',
+  };
 }
+
+export const generateSku = () => 'MS-' + randomUUID().toUpperCase();
 
 async function checkSku(db: Prisma.TransactionClient, sku: string, id?: string) {
   const existing = await db.productVariant.findFirst({
@@ -134,6 +142,7 @@ export const variants: CatalogDefinition<z.output<typeof variantInput>, Variant>
         ? {
             OR: [
               { sku: insensitive(query.q) },
+              { color: insensitive(query.q) },
               { model: { name: insensitive(query.q) } },
               { model: { brand: { name: insensitive(query.q) } } },
               ...(/^(?:2[89]|3\d|4[0-4])$/.test(query.q) ? [{ size: Number(query.q) }] : []),
@@ -157,9 +166,12 @@ export const variants: CatalogDefinition<z.output<typeof variantInput>, Variant>
     return item && variantDto(item);
   },
   async create(db, input) {
-    await checkSku(db, input.sku);
+    if (input.sku !== undefined) await checkSku(db, input.sku);
     return variantDto(
-      await db.productVariant.create({ data: variantData(input), select: variantSelect }),
+      await db.productVariant.create({
+        data: { ...variantData(input), sku: input.sku ?? generateSku() },
+        select: variantSelect,
+      }),
     );
   },
   async update(db, id, input) {
@@ -185,7 +197,7 @@ export const variants: CatalogDefinition<z.output<typeof variantInput>, Variant>
         );
       }
     }
-    await checkSku(db, input.sku, id);
+    if (input.sku !== undefined) await checkSku(db, input.sku, id);
     return variantDto(
       await db.productVariant.update({
         where: { id },

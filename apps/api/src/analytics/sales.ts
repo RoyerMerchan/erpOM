@@ -37,14 +37,14 @@ function saleEvents(query: AnalyticsQuery, scope: AnalyticsWindow, actor: Sessio
   const scopeFilter = Prisma.sql`${filterVariants(query)} ${filterSale(query, actor)}`;
   return Prisma.sql`events AS (
     SELECT s.confirmed_at AS event_at, s.id AS sale_id, s.receipt_number, s.customer_name, s.seller_name,
-      b.name AS brand, model.name AS model, v.size, li.sku, li.quantity AS pairs,
+      b.name AS brand, model.name AS model, v.size, li.color, li.variant_id, li.quantity AS pairs,
       li.gross_usd AS gross, li.line_discount_usd + li.global_discount_usd AS discounts,
       li.net_usd AS net, li.cogs_usd AS cost, 0::numeric AS refunds
     FROM sale_items li JOIN sales s ON s.id = li.sale_id ${products}
     WHERE ${range(Prisma.sql`s.confirmed_at`)} ${scopeFilter}
     UNION ALL
     SELECT c.created_at, NULL::uuid, s.receipt_number, s.customer_name, s.seller_name,
-      b.name, model.name, v.size, li.sku, -ci.quantity,
+      b.name, model.name, v.size, li.color, li.variant_id, -ci.quantity,
       0, 0, -ci.credit_usd, -ci.restored_cogs_usd, ci.credit_usd
     FROM sale_correction_items ci JOIN sale_corrections c ON c.id = ci.correction_id
     JOIN sale_items li ON li.id = ci.sale_item_id JOIN sales s ON s.id = c.sale_id ${products}
@@ -85,11 +85,11 @@ async function expenses(tx: Transaction, from: string, to: string) {
 }
 
 type Rank = {
-  grouping: 'BRAND' | 'MODEL' | 'SIZE' | 'SKU';
+  grouping: 'BRAND' | 'MODEL' | 'SIZE' | 'VARIANT';
   brand: string | null;
   model: string | null;
   size: number | null;
-  sku: string | null;
+  color: string | null;
   pairs: bigint;
   net: Prisma.Decimal;
   cost: Prisma.Decimal;
@@ -103,16 +103,16 @@ async function rankings(
 ) {
   const stats = await tx.$queryRaw<Rank[]>`
     WITH ${events}, ranked AS (
-      SELECT CASE WHEN GROUPING(sku) = 0 THEN 'SKU' WHEN GROUPING(model) = 0 THEN 'MODEL'
+      SELECT CASE WHEN GROUPING(variant_id) = 0 THEN 'VARIANT' WHEN GROUPING(model) = 0 THEN 'MODEL'
         WHEN GROUPING(size) = 0 THEN 'SIZE' ELSE 'BRAND' END AS grouping,
-        brand, model, size, sku, SUM(pairs) AS pairs, SUM(net) AS net, SUM(cost) AS cost
+        brand, model, size, color, variant_id, SUM(pairs) AS pairs, SUM(net) AS net, SUM(cost) AS cost
       FROM events WHERE event_at >= ${since}
-      GROUP BY GROUPING SETS ((brand), (brand, model), (size), (brand, model, size, sku))
+      GROUP BY GROUPING SETS ((brand), (brand, model), (size), (brand, model, size, color, variant_id))
     ), numbered AS (
-      SELECT *, ROW_NUMBER() OVER (PARTITION BY grouping ORDER BY pairs DESC, net DESC, brand, model, size, sku) AS placement
+      SELECT *, ROW_NUMBER() OVER (PARTITION BY grouping ORDER BY pairs DESC, net DESC, brand, model, size, color, variant_id) AS placement
       FROM ranked
     )
-    SELECT grouping, brand, model, size, sku, pairs, net, cost FROM numbered
+    SELECT grouping, brand, model, size, color, pairs, net, cost FROM numbered
     WHERE placement <= 12 ORDER BY grouping, placement
   `;
   const groups = [
@@ -120,8 +120,8 @@ async function rankings(
     { kind: 'BRAND', id: 'brands', title: 'Marcas por pares vendidos' },
     { kind: 'SIZE', id: 'sizes', title: 'Tallas por pares vendidos' },
     {
-      kind: 'SKU',
-      id: 'profit-by-sku',
+      kind: 'VARIANT',
+      id: 'profit-by-variant',
       title: canProfit ? 'Rentabilidad por variante' : 'Ventas por variante',
     },
   ] as const;
@@ -139,7 +139,7 @@ async function rankings(
       .filter((item) => item.grouping === kind)
       .map((item) =>
         row([
-          [item.brand, item.model, item.size != null ? 'Talla ' + item.size : null, item.sku]
+          [item.brand, item.model, item.size != null ? 'Talla ' + item.size : null, item.color]
             .filter(Boolean)
             .join(' · '),
           quantity(item.pairs),

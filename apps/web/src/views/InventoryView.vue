@@ -40,6 +40,7 @@ const query = reactive({
   size: initial?.size ?? 0,
   brandId: (initial?.brandId ?? null) as FieldValue,
   modelId: (initial?.modelId ?? null) as FieldValue,
+  variantId: initial?.variantId,
 });
 const stockOptions = [
   { value: 'ALL', label: 'Todas' },
@@ -96,12 +97,14 @@ function load(nextPage = page.value) {
       ...(query.size ? { size: String(query.size) } : {}),
       ...(query.brandId ? { brandId: String(query.brandId) } : {}),
       ...(query.modelId ? { modelId: String(query.modelId) } : {}),
+      ...(query.variantId ? { variantId: query.variantId } : {}),
     },
     nextPage,
   );
 }
 function submitSearch() {
   query.applied = query.search;
+  query.variantId = undefined;
   void load(1);
 }
 function showDetails(row: InventoryRow) {
@@ -171,7 +174,7 @@ onMounted(() => void load());
     <header class="module-heading">
       <div>
         <PageHeading title="Existencias" />
-        <p>Existencias, códigos y precios por talla.</p>
+        <p>Existencias y precios por talla.</p>
       </div>
       <RouterLink v-if="canAddStock" :to="{ name: 'inventory-add' }" class="p-button p-component">
         <i class="pi pi-plus" aria-hidden="true" /> Agregar existencia
@@ -194,8 +197,8 @@ onMounted(() => void load());
         <div class="records-search">
           <TableSearch
             v-model="query.search"
-            placeholder="Buscar por SKU, marca o modelo"
-            aria-label="Buscar por SKU, marca o modelo"
+            placeholder="Marca, modelo o color"
+            aria-label="Buscar por marca, modelo o color"
             maxlength="120"
           /><Button type="submit" label="Buscar" severity="secondary" outlined />
         </div>
@@ -284,19 +287,17 @@ onMounted(() => void load());
               <span>{{ data.modelName }}</span>
               <i class="pi pi-eye" aria-hidden="true" />
             </button>
-            <small class="inventory-sku">
+            <small class="inventory-meta">
               {{ data.brandName }}<template v-if="data.color"> · {{ data.color }}</template>
             </small>
-            <small class="inventory-sku inventory-product-code" :title="data.sku">{{
-              data.sku
-            }}</small>
+            <small class="inventory-meta inventory-compact-size">Talla {{ data.size }}</small>
           </template>
         </Column>
         <Column
           field="size"
           header="Talla"
           header-class="table-number inventory-size-column"
-          body-class="table-number"
+          body-class="table-number inventory-size-column"
         />
         <Column
           header="Disponibles"
@@ -312,7 +313,7 @@ onMounted(() => void load());
               }"
               >{{ data.available }}</span
             >
-            <small v-if="stockStatus(data)" class="inventory-sku">{{ stockStatus(data) }}</small>
+            <small v-if="stockStatus(data)" class="inventory-meta">{{ stockStatus(data) }}</small>
           </template>
         </Column>
         <Column
@@ -326,7 +327,7 @@ onMounted(() => void load());
             }}</strong>
             <small
               v-if="session.can('costs.read') && data.unitCostUsd != null"
-              class="inventory-sku inventory-table-cost"
+              class="inventory-meta inventory-table-cost"
             >
               Costo FIFO {{ formatMoney(data.unitCostUsd, 'USD') }}
             </small>
@@ -346,8 +347,8 @@ onMounted(() => void load());
         <div class="inventory-detail-heading">
           <div>
             <strong>{{ selected.brandName }} · {{ selected.modelName }}</strong>
-            <small class="inventory-sku">
-              Talla {{ selected.size }} · {{ selected.sku
+            <small class="inventory-meta">
+              Talla {{ selected.size
               }}<template v-if="selected.color"> · {{ selected.color }}</template>
             </small>
           </div>
@@ -401,13 +402,6 @@ onMounted(() => void load());
             class="p-button p-component"
           >
             <i class="pi pi-plus" aria-hidden="true" /> Agregar más pares
-          </RouterLink>
-          <RouterLink
-            v-if="session.can('variants.read')"
-            :to="{ path: '/inventario/variantes', query: { q: selected.sku } }"
-            class="inline-action"
-          >
-            Ver código y precio
           </RouterLink>
           <Button
             v-if="session.can('inventory.adjust')"

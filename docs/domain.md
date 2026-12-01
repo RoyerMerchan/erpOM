@@ -67,7 +67,7 @@ erDiagram
 ## Identidad y catálogos
 
 - Identificadores UUID para entidades y códigos explícitos para monedas, roles y permisos. El correo se guarda normalizado. La API consulta los permisos de la sesión por acción, y el portal utiliza los mismos códigos para mostrar rutas y controles.
-- Marca y modelo tienen claves normalizadas para búsqueda y unicidad. El SKU es único. La combinación modelo, talla y clave de color es única, incluso cuando el color está vacío. El formulario inicial ofrece tallas enteras 28–44.
+- Marca y modelo tienen claves normalizadas para búsqueda y unicidad. El SKU interno es único y se genera al registrar una variante cuando la solicitud lo omite. La interfaz identifica las variantes por marca, modelo, talla y color. La combinación modelo, talla y clave de color es única, incluso cuando el color está vacío. El formulario inicial ofrece tallas enteras 28–44.
 - La configuración almacena zona horaria y umbral general. La variante puede personalizar el umbral. Los catálogos con historial se desactivan conservando sus identificadores. El POS puede representar a consumidor final mediante una venta sin cliente identificado. Un apartado requiere cliente.
 
 ## Inventario y documentos

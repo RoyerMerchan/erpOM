@@ -61,7 +61,7 @@ Vista inicial con filtro global de período: **Hoy, Ayer, Últimos 7 días, Esta
 
 ## 6. Módulo: Inventario
 
-Página con búsqueda por marca/modelo/SKU, filtros talla, categoría, disponible, bajo stock, agotado y ordenación; tabla con stock físico, reservado, disponible, costo de referencia USD, precio de venta USD, margen estimado, última compra y acciones.
+Página con búsqueda por marca, modelo o color, filtros talla, categoría, disponible, bajo stock, agotado y ordenación; tabla con stock físico, reservado, disponible, costo de referencia USD, precio de venta USD, margen estimado, última compra y acciones.
 
 **Alta masiva por tallas:** un formulario registra marca + modelo una sola vez y permite seleccionar múltiples tallas desde la 28 hasta la 44, mediante una matriz editable. Para cada talla: checkbox, cantidad recibida, costo unitario en la moneda elegida y precio de venta USD (o valor común editable por talla). Permite un costo común aplicado a todas las tallas, con excepciones individuales. Omite variantes con cantidad cero salvo registro explícito sin stock. Validar duplicados, números negativos, cantidades enteras, costo/tasa >0 y SKU único. El modelo puede existir previamente y recibir nuevas tallas o reposición.
 
@@ -82,7 +82,7 @@ Caso demostrativo: modelo Legend, 15 pares repartidos entre tallas 38=3, 39=5, 4
 
 ## 8. Módulo: Ventas / POS
 
-POS responsive con búsqueda rápida de producto/modelo/SKU, selector de talla, indicador de stock disponible, carrito editable, cliente existente o **crear cliente sin salir del POS**, opción consumidor final, vendedor, notas y número de comprobante.
+POS responsive con búsqueda rápida por marca, modelo o color, selector de talla, indicador de stock disponible, carrito editable, cliente existente o **crear cliente sin salir del POS**, opción consumidor final, vendedor, notas y número de comprobante.
 
 - Precios contables en USD; aplicar descuentos por línea o global, como porcentaje o monto fijo, con política que impida descuentos mayores al precio/total. Puede introducirse monto de descuento en COP/VES u otra moneda si se convierte con la tasa del documento; almacenar equivalente USD y tasa.
 - Elegir uno o varios pagos (efectivo USD/COP, pago móvil VES, transferencia, USDT, etc.), cuenta receptora, moneda y tasa en cada pago, importe original y equivalente USD. Mostrar saldo y vuelto claramente.

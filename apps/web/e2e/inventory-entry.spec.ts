@@ -47,19 +47,19 @@ test('una reposición conserva el código de la talla y se registra en Compras',
   );
   const original = initialReceipt.items[0]!;
   const variant = await read(api, '/variants/' + original.variantId, variantRecord);
-  await create(
+  const catalogVariant = await create(
     api,
     '/variants',
     {
       modelId: variant.modelId,
       size: 39,
       color: 'Azul',
-      sku: 'QA-39-' + user.key.toUpperCase(),
       salePriceUsd: '45.00',
       lowStockThreshold: null,
     },
     variantRecord,
   );
+  expect(catalogVariant.sku).toMatch(/^MS-/);
   const stock = () => read(api, '/inventory', pageSchema(inventoryRowSchema), { q: model });
 
   await page.goto('/compras');
@@ -92,19 +92,31 @@ test('una reposición conserva el código de la talla y se registra en Compras',
   await expect(
     page
       .getByRole('navigation', { name: 'Secciones del módulo' })
-      .getByRole('link', { name: 'Tallas y SKU' }),
+      .getByRole('link', { name: 'Tallas', exact: true }),
   ).toHaveAttribute('href', '/inventario/variantes');
-  await expect(page.getByText(original.sku, { exact: true })).toBeVisible();
+  await expect(page.getByText(model, { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(original.sku, { exact: true })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('inventario-escritorio.png') });
   const inventoryRoute = new URL(page.url()).pathname + new URL(page.url()).search;
-  await page.getByRole('link', { name: 'Tallas y SKU' }).click();
-  await expect(page.getByRole('heading', { name: 'Tallas y SKU' })).toBeVisible();
-  const catalogRow = page.getByRole('row').filter({ hasText: original.sku });
+  await page.getByRole('link', { name: 'Tallas', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Tallas', exact: true })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Buscar por modelo, marca, talla o color' }).fill(model);
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  const catalogRow = page
+    .getByRole('row')
+    .filter({ hasText: model })
+    .filter({
+      has: page.getByRole('cell', { name: '38', exact: true }),
+    });
   await expect(catalogRow).toContainText(model);
   await expect(catalogRow).toContainText('45,00 USD');
   await catalogRow.getByRole('button', { name: 'Ver', exact: true }).click();
-  await page.getByRole('link', { name: 'Ver existencias' }).click();
-  await expect(page).toHaveURL(/\/inventario\?q=/);
+  const stockLink = page.getByRole('link', { name: 'Ver existencias' });
+  await expect(stockLink).toHaveAttribute('href', '/inventario?variantId=' + original.variantId);
+  await stockLink.click();
+  const stockRows = page.getByRole('region', { name: 'Existencias por talla' }).getByRole('row');
+  await expect(stockRows.last()).toContainText(model);
+  await expect(stockRows).toHaveCount(2);
   await page.goto(inventoryRoute);
   await page
     .getByRole('button', {
@@ -112,10 +124,7 @@ test('una reposición conserva el código de la talla y se registra en Compras',
     })
     .click();
   const details = page.getByRole('dialog', { name: 'Detalle de existencias' });
-  await expect(details.getByRole('link', { name: 'Ver código y precio' })).toHaveAttribute(
-    'href',
-    '/inventario/variantes?q=' + original.sku,
-  );
+  await expect(details.getByText('45,00 USD', { exact: true })).toBeVisible();
   await details.getByRole('link', { name: 'Agregar más pares' }).click();
   await expect(page.getByRole('heading', { name: 'Agregar más pares' })).toBeVisible();
   await expect(page.getByText('Talla 38', { exact: true })).toBeVisible();
@@ -164,9 +173,25 @@ test('una reposición conserva el código de la talla y se registra en Compras',
     await inventoryPage.goto('/inventario');
     await expect(inventoryPage.getByRole('link', { name: 'Agregar existencia' })).toHaveCount(0);
     await inventoryPage.getByRole('link', { name: 'Preparar talla de catálogo' }).click();
-    await expect(
-      inventoryPage.getByRole('dialog', { name: 'Preparar talla de catálogo' }),
-    ).toBeVisible();
+    const editor = inventoryPage.getByRole('dialog', { name: 'Preparar talla de catálogo' });
+    await expect(editor).toBeVisible();
+    await expect(editor.getByLabel('SKU', { exact: true })).toHaveCount(0);
+    await choose(
+      inventoryPage,
+      editor.getByLabel('Modelo', { exact: true }),
+      new RegExp(model),
+      model,
+    );
+    await choose(inventoryPage, editor.getByLabel('Talla', { exact: true }), '40');
+    await editor.getByLabel('Precio en USD', { exact: true }).fill('49');
+    await editor.getByRole('button', { name: 'Guardar', exact: true }).click();
+    await expect(editor).toBeHidden();
+    const prepared = (await stock()).items.find(({ size }) => size === 40);
+    expect(prepared).toMatchObject({
+      sku: expect.stringMatching(/^MS-/),
+      physical: 0,
+      salePriceUsd: '49.00',
+    });
   } finally {
     await inventoryPage.context().close();
   }

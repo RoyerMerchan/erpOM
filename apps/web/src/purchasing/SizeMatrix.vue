@@ -286,65 +286,65 @@ function estimate(size: number) {
       </div>
     </div>
 
-    <div v-if="selectedRows.length" class="erp-table-frame size-entry-frame">
-      <table class="erp-table size-entry-table" aria-label="Tallas seleccionadas">
-        <thead>
-          <tr>
-            <th scope="col">Talla</th>
-            <th scope="col" class="table-number">Cantidad</th>
-            <th scope="col" class="table-number">
-              Costo/par <span>{{ inputCurrencyLabel(currency) }}</span>
-            </th>
-            <th scope="col" class="table-number">Precio <span>USD</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          <template v-for="row in selectedRows" :key="row.size">
-            <tr>
-              <th scope="row">{{ row.size }}</th>
-              <td>
-                <InputText
-                  v-model="row.quantity"
-                  inputmode="numeric"
-                  :aria-label="'Cantidad talla ' + row.size"
-                  maxlength="6"
-                  fluid
-                />
-              </td>
-              <td>
-                <InputText
-                  v-model="row.cost"
-                  inputmode="decimal"
-                  :aria-label="'Costo unitario talla ' + row.size"
-                  maxlength="25"
-                  fluid
-                />
-              </td>
-              <td>
-                <InputText
-                  v-model="row.price"
-                  inputmode="decimal"
-                  :aria-label="'Precio USD talla ' + row.size"
-                  maxlength="19"
-                  fluid
-                />
-              </td>
-            </tr>
-            <tr v-if="estimate(row.size)" class="size-entry-estimate">
-              <td colspan="4">
-                Total talla {{ row.size }} ·
-                {{ formatMoney(estimate(row.size)?.totalOriginal, inputCurrencyLabel(currency)) }}
-                <template v-if="estimate(row.size)?.totalUsd">
-                  <template v-if="currency !== 'USD'">
-                    · {{ formatMoney(estimate(row.size)?.totalUsd, 'USD') }}
-                  </template>
-                  · {{ formatMoney(estimate(row.size)?.unitCostUsd, 'USD/par') }}
-                </template>
-              </td>
-            </tr>
-          </template>
-        </tbody>
-      </table>
-    </div>
+    <ul
+      v-if="selectedRows.length"
+      class="size-entry-list"
+      role="list"
+      aria-label="Tallas seleccionadas"
+    >
+      <li v-for="row in selectedRows" :key="row.size">
+        <div class="size-entry-row" role="group" :aria-labelledby="fieldId('entry-' + row.size)">
+          <h4 :id="fieldId('entry-' + row.size)">Talla {{ row.size }}</h4>
+          <div class="record-field">
+            <label :for="fieldId('quantity-' + row.size)">
+              Cantidad <span class="sr-only">talla {{ row.size }}</span>
+            </label>
+            <InputText
+              :id="fieldId('quantity-' + row.size)"
+              v-model="row.quantity"
+              inputmode="numeric"
+              maxlength="6"
+              fluid
+            />
+          </div>
+          <div class="record-field">
+            <label :for="fieldId('cost-' + row.size)">
+              Costo unitario <span class="sr-only">talla {{ row.size }}</span> ({{
+                inputCurrencyLabel(currency)
+              }})
+            </label>
+            <InputText
+              :id="fieldId('cost-' + row.size)"
+              v-model="row.cost"
+              inputmode="decimal"
+              maxlength="25"
+              fluid
+            />
+          </div>
+          <div class="record-field">
+            <label :for="fieldId('price-' + row.size)">
+              Precio USD <span class="sr-only">talla {{ row.size }}</span>
+            </label>
+            <InputText
+              :id="fieldId('price-' + row.size)"
+              v-model="row.price"
+              inputmode="decimal"
+              maxlength="19"
+              fluid
+            />
+          </div>
+          <p v-if="estimate(row.size)" class="size-entry-estimate">
+            Total talla {{ row.size }} ·
+            {{ formatMoney(estimate(row.size)?.totalOriginal, inputCurrencyLabel(currency)) }}
+            <template v-if="estimate(row.size)?.totalUsd">
+              <template v-if="currency !== 'USD'">
+                · {{ formatMoney(estimate(row.size)?.totalUsd, 'USD') }}
+              </template>
+              · {{ formatMoney(estimate(row.size)?.unitCostUsd, 'USD/par') }}
+            </template>
+          </p>
+        </div>
+      </li>
+    </ul>
   </section>
 </template>

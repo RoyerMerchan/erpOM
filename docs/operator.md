@@ -27,7 +27,7 @@ Si pierdes la conexión después de confirmar, vuelve al listado o al detalle y 
 
 El inventario lleva una fila por marca, modelo, talla y, cuando aplica, color. Por ejemplo, Nike Revolution talla 38 y Nike Revolution talla 39 se cuentan por separado. El sistema llama variante a cada combinación y la crea al recibir la mercancía.
 
-Para reponer una talla, abre el producto en **Existencias** y selecciona **Agregar más pares**. El formulario carga la talla y su precio actual. Indica cuántos llegaron, cuánto costaron y quién los vendió. Cada talla nueva recibe un código SKU y cada reposición conserva el código existente. Consulta el código desde **Ver código y precio**.
+Para reponer una talla, abre el producto en **Existencias** y selecciona **Agregar más pares**. El formulario carga la talla y su precio actual. Indica cuántos llegaron, cuánto costaron y quién los vendió. En **Inventario → Tallas** puedes consultar o editar el precio de venta y el umbral de stock bajo por modelo, talla y color.
 
 **Disponibles** son los pares que puedes vender. Selecciona el producto para ver cuántos pares hay en tienda, cuántos están apartados y consultar sus movimientos. Si tienes 5 pares de la talla 38 y 2 están apartados, te quedan 3 disponibles.
 

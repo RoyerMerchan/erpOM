@@ -61,7 +61,9 @@ export async function login(page: Page, user: Awaited<ReturnType<typeof staff>>)
 export async function choose(page: Page, field: Locator, option: string | RegExp, search?: string) {
   await field.click();
   const choice = page.getByRole('option', { name: option });
-  if (search && !(await choice.isVisible())) await page.getByRole('searchbox').fill(search);
+  if (search && !(await choice.isVisible())) {
+    await page.locator('.p-select-overlay').getByRole('searchbox').fill(search);
+  }
   await choice.click();
 }
 

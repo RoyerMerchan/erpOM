@@ -59,13 +59,13 @@ onMounted(applyFilters);
         @submit.prevent="applyFilters"
       >
         <div class="field sale-history-search">
-          <label for="layaway-search">Número, cliente, modelo o SKU</label>
+          <label for="layaway-search">Número, cliente o modelo</label>
           <TableSearch
             id="layaway-search"
             v-model="search"
             type="search"
             maxlength="120"
-            placeholder="Número, cliente, modelo o SKU"
+            placeholder="Número, cliente o modelo"
           />
         </div>
         <div class="field">

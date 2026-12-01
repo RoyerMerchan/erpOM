@@ -51,7 +51,7 @@ Los recursos son `brands`, `models`, `variants`, `customers`, `suppliers`, `acco
 | `POST /purchases/:id/payments`                    | Registra un pago con `operationId`, cuenta, fecha, importe original, tasa y referencia opcional. La cuenta determina la moneda.                |
 | `POST /purchases/:id/payments/:paymentId/reverse` | Registra el motivo y un movimiento compensatorio. El pago conserva su contexto original.                                                       |
 | `POST /purchases/:id/void`                        | Recibe un motivo. Las recepciones requieren lotes intactos, existencias suficientes y pagos ya revertidos.                                     |
-| `GET /inventory`                                  | Lista existencias con `q`, `size`, `brandId`, `modelId` y `stock` (`ALL`, `AVAILABLE`, `LOW`, `OUT`).                                          |
+| `GET /inventory`                                  | Lista existencias con `q`, `size`, `brandId`, `modelId`, `variantId` y `stock` (`ALL`, `AVAILABLE`, `LOW`, `OUT`).                             |
 | `GET /inventory/:id/movements`                    | Historial paginado de la variante.                                                                                                             |
 | `POST /inventory/:id/adjustments`                 | Registra ajuste con `operationId`, cantidad firmada, motivo y costo USD para una entrada.                                                      |
 

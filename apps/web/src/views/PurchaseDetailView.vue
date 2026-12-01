@@ -342,7 +342,6 @@ onMounted(load);
                     >{{ data.brandName
                     }}<template v-if="data.color"> · {{ data.color }}</template></small
                   >
-                  <small class="inventory-product-code">{{ data.sku }}</small>
                 </div>
               </template>
             </Column>

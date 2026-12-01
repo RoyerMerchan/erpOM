@@ -47,7 +47,7 @@ onMounted(() => void fetchPage());
     <h2 :id="label">{{ heading }}</h2>
     <form class="activity-search" role="search" @submit.prevent="searchItems">
       <div class="field">
-        <label :for="label + '-query'">Modelo, marca o SKU</label>
+        <label :for="label + '-query'">Modelo, marca o color</label>
         <TableSearch
           :id="label + '-query'"
           v-model="search"
@@ -74,7 +74,7 @@ onMounted(() => void fetchPage());
             >{{ product.brandName
             }}<template v-if="product.color"> · {{ product.color }}</template></span
           >
-          <small>{{ product.sku }} · {{ product.available }} disponibles</small>
+          <small>{{ product.available }} disponibles</small>
         </div>
         <div class="pos-product-action">
           <strong>{{ formatMoney(product.salePriceUsd, 'USD') }}</strong>
@@ -103,7 +103,10 @@ onMounted(() => void fetchPage());
       <div v-for="(entry, index) in cart" :key="entry.row.id" class="activity-cart-line">
         <div class="pos-product-info">
           <strong>{{ entry.row.modelName }}</strong>
-          <small>Talla {{ entry.row.size }} · {{ entry.row.sku }}</small>
+          <small
+            >Talla {{ entry.row.size
+            }}<template v-if="entry.row.color"> · {{ entry.row.color }}</template></small
+          >
           <small v-if="showUnitPrice">{{ formatMoney(entry.row.salePriceUsd, 'USD') }} / par</small>
         </div>
         <div class="field">

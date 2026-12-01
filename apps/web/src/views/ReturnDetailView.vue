@@ -80,9 +80,12 @@ onMounted(() => void load());
         <ul class="sale-detail-list">
           <li v-for="line in record.items" :key="line.saleItemId + line.condition">
             <div>
-              <strong>{{ line.modelName }} · talla {{ line.size }}</strong>
+              <strong
+                >{{ line.brandName }} {{ line.modelName }} · talla {{ line.size
+                }}<template v-if="line.color"> · {{ line.color }}</template></strong
+              >
               <span
-                >{{ line.quantity }} × {{ line.sku }} ·
+                >{{ line.quantity }} {{ line.quantity === 1 ? 'par' : 'pares' }} ·
                 {{ returnConditionLabels[line.condition] }}</span
               >
             </div>

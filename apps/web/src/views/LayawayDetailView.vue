@@ -193,7 +193,10 @@ onMounted(() => void load());
                 >{{ item.brandName
                 }}<template v-if="item.color"> · {{ item.color }}</template></span
               >
-              <span>Talla {{ item.size }} · {{ item.sku }}</span>
+              <span
+                >Talla {{ item.size
+                }}<template v-if="item.color"> · {{ item.color }}</template></span
+              >
             </div>
             <div class="layaway-line-money">
               <strong>{{ formatMoney(item.totalUsd, 'USD') }}</strong>

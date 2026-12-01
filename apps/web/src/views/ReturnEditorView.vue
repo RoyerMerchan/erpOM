@@ -30,8 +30,9 @@ const original = ref<SaleDetail>();
 const lines = ref<
   {
     id: string;
+    brandName: string;
     modelName: string;
-    sku: string;
+    color: string | null;
     size: number;
     available: number;
     sellable: string;
@@ -98,8 +99,9 @@ async function load() {
     lines.value = original.value.items
       .map((line) => ({
         id: line.id,
+        brandName: line.brandName,
         modelName: line.modelName,
-        sku: line.sku,
+        color: line.color,
         size: line.size,
         available: line.returnableQuantity ?? line.quantity,
         sellable: '',
@@ -212,9 +214,10 @@ onMounted(() => void load());
           <h2 id="return-lines">Pares devueltos</h2>
           <div v-for="line in lines" :key="line.id" class="pos-line activity-stack">
             <div class="pos-product-info">
-              <strong>{{ line.modelName }}</strong>
+              <strong>{{ line.brandName }} {{ line.modelName }}</strong>
               <small
-                >Talla {{ line.size }} · {{ line.sku }} · {{ line.available }} aún devolubles</small
+                >Talla {{ line.size }}<template v-if="line.color"> · {{ line.color }}</template> ·
+                {{ line.available }} aún devolubles</small
               >
             </div>
             <div class="sale-fields">
