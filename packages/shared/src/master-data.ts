@@ -33,6 +33,7 @@ const positiveDecimal = (pattern: RegExp, message: string) =>
   z
     .string()
     .trim()
+    .min(1, 'Completa este campo.')
     .regex(pattern, message)
     .refine((value) => /[1-9]/.test(value), 'Ingresa un valor mayor que cero.');
 export const salePriceSchema = positiveDecimal(

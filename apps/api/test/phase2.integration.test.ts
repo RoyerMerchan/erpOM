@@ -166,10 +166,12 @@ it('recibe Legend una vez ante concurrencia, conserva su tasa y permite recompra
       available: 3,
       lowStock: true,
       unitCostUsd: '20',
+      lastCostUsd: '20.00',
     }),
   ]);
   const seller = (await stock('SELLER', { size: '38' }))[0];
   expect(seller).not.toHaveProperty('unitCostUsd');
+  expect(seller).not.toHaveProperty('lastCostUsd');
   expect(seller).not.toHaveProperty('marginUsd');
   const internal = (await user('INVENTORY').get(purchaseUrl(receipt.id)).expect(200)).body;
   expect(internal).not.toHaveProperty('financial');
@@ -206,7 +208,11 @@ it('recibe Legend una vez ante concurrencia, conserva su tasa y permite recompra
   const secondReceipt = getDetail((await confirm(restock).expect(200)).body);
   expect(secondReceipt.items[0]?.variantId).toBe(variantId);
   expect(await db.productModel.count({ where: { name: modelName } })).toBe(1);
-  expect((await stock('ADMIN', { size: '38' }))[0]?.physical).toBe(5);
+  expect((await stock('ADMIN', { size: '38' }))[0]).toMatchObject({
+    physical: 5,
+    unitCostUsd: '20',
+    lastCostUsd: '22.00',
+  });
 
   await db.inventoryBalance.update({ where: { variantId }, data: { reserved: 4 } });
   const adjust = () =>

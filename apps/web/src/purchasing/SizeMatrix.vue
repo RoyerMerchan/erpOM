@@ -4,12 +4,13 @@ import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
 import Select from 'primevue/select';
 import { computed, reactive, ref, watch } from 'vue';
+import FormFeedback from '../components/FormFeedback.vue';
 import FormLabel from '../components/FormLabel.vue';
 import { inputCurrencyLabel } from '../master-data/field-types';
 import LookupSelect from '../master-data/LookupSelect.vue';
 import { useSessionStore } from '../stores/session';
 import { formatMoney } from './form';
-import type { ModelGroup } from './form';
+import type { GroupFieldErrors, LineFieldErrors, ModelGroup } from './form';
 import { getInventory } from './service';
 
 const props = defineProps<{
@@ -17,6 +18,7 @@ const props = defineProps<{
   currency: string;
   canRemove: boolean;
   rates?: PurchasePreview['lines'];
+  errors?: GroupFieldErrors;
 }>();
 defineEmits<{ remove: [] }>();
 const group = defineModel<ModelGroup>({ required: true });
@@ -85,6 +87,52 @@ const stockBySize = computed(() => {
 const sizeOptions = computed(() =>
   group.value.rows.map((row) => ({ row, stock: stockBySize.value.get(row.size) })),
 );
+const autoPrice = new Map<number, string>();
+const autoCost = new Map<number, string>();
+const selectedSizesKey = computed(() => selectedRows.value.map(({ size }) => size).join(','));
+
+watch(
+  [stockBySize, () => props.currency, selectedSizesKey],
+  () => {
+    for (const row of group.value.rows) {
+      if (!row.selected) {
+        if (row.price === autoPrice.get(row.size)) {
+          row.price = '';
+          autoPrice.delete(row.size);
+        }
+        if (row.cost === autoCost.get(row.size)) {
+          row.cost = '';
+          autoCost.delete(row.size);
+        }
+        continue;
+      }
+      const item = stockBySize.value.get(row.size);
+      if (!row.price.trim() || row.price === autoPrice.get(row.size)) {
+        if (item?.salePriceUsd) {
+          row.price = item.salePriceUsd;
+          autoPrice.set(row.size, item.salePriceUsd);
+        } else if (autoPrice.has(row.size)) {
+          row.price = '';
+          autoPrice.delete(row.size);
+        }
+      }
+      if (!row.cost.trim() || row.cost === autoCost.get(row.size)) {
+        if (props.currency === 'USD' && item?.lastCostUsd) {
+          row.cost = item.lastCostUsd;
+          autoCost.set(row.size, item.lastCostUsd);
+        } else if (autoCost.has(row.size)) {
+          row.cost = '';
+          autoCost.delete(row.size);
+        }
+      }
+    }
+  },
+  { immediate: true },
+);
+
+function lineError(size: number, field: keyof LineFieldErrors) {
+  return props.errors?.bySize[size]?.[field];
+}
 
 function sizeStockLabel(item: InventoryRow) {
   if (!item.active) return 'Archivada';
@@ -100,8 +148,14 @@ function markAll() {
 function applyBulk() {
   for (const row of selectedRows.value) {
     if (bulk.quantity.trim()) row.quantity = bulk.quantity;
-    if (bulk.cost.trim()) row.cost = bulk.cost;
-    if (bulk.price.trim()) row.price = bulk.price;
+    if (bulk.cost.trim()) {
+      row.cost = bulk.cost;
+      autoCost.delete(row.size);
+    }
+    if (bulk.price.trim()) {
+      row.price = bulk.price;
+      autoPrice.delete(row.size);
+    }
   }
 }
 
@@ -144,9 +198,12 @@ function estimate(size: number) {
           :id="fieldId('model')"
           v-model="group.modelId"
           :labelled-by="fieldId('model-label')"
+          :described-by="errors?.model ? fieldId('model-error') : undefined"
+          :invalid="Boolean(errors?.model)"
           resource="models"
           required
         />
+        <FormFeedback v-if="errors?.model" :id="fieldId('model-error')" :error="errors.model" />
       </div>
       <template v-else>
         <div class="record-field">
@@ -156,8 +213,11 @@ function estimate(size: number) {
             v-model="group.modelName"
             maxlength="140"
             aria-required="true"
+            :invalid="Boolean(errors?.model)"
+            :aria-describedby="errors?.model ? fieldId('model-error') : undefined"
             fluid
           />
+          <FormFeedback v-if="errors?.model" :id="fieldId('model-error')" :error="errors.model" />
         </div>
         <div class="record-field">
           <label :id="fieldId('brand-mode-label')" :for="fieldId('brand-mode')"
@@ -180,6 +240,8 @@ function estimate(size: number) {
             :id="fieldId('brand')"
             v-model="group.brandId"
             :labelled-by="fieldId('brand-label')"
+            :described-by="errors?.brand ? fieldId('brand-error') : undefined"
+            :invalid="Boolean(errors?.brand)"
             resource="brands"
             required
           />
@@ -189,13 +251,24 @@ function estimate(size: number) {
             v-model="group.brandName"
             maxlength="120"
             aria-required="true"
+            :invalid="Boolean(errors?.brand)"
+            :aria-describedby="errors?.brand ? fieldId('brand-error') : undefined"
             fluid
           />
+          <FormFeedback v-if="errors?.brand" :id="fieldId('brand-error')" :error="errors.brand" />
         </div>
       </template>
       <div class="record-field">
         <label :for="fieldId('color')">Color (opcional)</label>
-        <InputText :id="fieldId('color')" v-model="group.color" maxlength="80" fluid />
+        <InputText
+          :id="fieldId('color')"
+          v-model="group.color"
+          maxlength="80"
+          :invalid="Boolean(errors?.color)"
+          :aria-describedby="errors?.color ? fieldId('color-error') : undefined"
+          fluid
+        />
+        <FormFeedback v-if="errors?.color" :id="fieldId('color-error')" :error="errors.color" />
       </div>
     </div>
 
@@ -224,6 +297,7 @@ function estimate(size: number) {
           Sin tallas registradas para esta combinación.
         </p>
       </div>
+      <FormFeedback v-if="errors?.lines" :id="fieldId('lines-error')" :error="errors.lines" />
       <div class="size-options" role="group" :aria-labelledby="fieldId('sizes-heading')">
         <div
           v-for="{ row, stock: item } in sizeOptions"
@@ -296,41 +370,73 @@ function estimate(size: number) {
         <div class="size-entry-row" role="group" :aria-labelledby="fieldId('entry-' + row.size)">
           <h4 :id="fieldId('entry-' + row.size)">Talla {{ row.size }}</h4>
           <div class="record-field">
-            <label :for="fieldId('quantity-' + row.size)">
+            <FormLabel :for="fieldId('quantity-' + row.size)" required>
               Cantidad <span class="sr-only">talla {{ row.size }}</span>
-            </label>
+            </FormLabel>
             <InputText
               :id="fieldId('quantity-' + row.size)"
               v-model="row.quantity"
               inputmode="numeric"
               maxlength="6"
+              aria-required="true"
+              :invalid="Boolean(lineError(row.size, 'quantity'))"
+              :aria-describedby="
+                lineError(row.size, 'quantity') ? fieldId('quantity-error-' + row.size) : undefined
+              "
               fluid
+            />
+            <FormFeedback
+              v-if="lineError(row.size, 'quantity')"
+              :id="fieldId('quantity-error-' + row.size)"
+              :error="lineError(row.size, 'quantity')"
             />
           </div>
           <div class="record-field">
-            <label :for="fieldId('cost-' + row.size)">
+            <FormLabel :for="fieldId('cost-' + row.size)" required>
               Costo unitario <span class="sr-only">talla {{ row.size }}</span> ({{
                 inputCurrencyLabel(currency)
               }})
-            </label>
+            </FormLabel>
             <InputText
               :id="fieldId('cost-' + row.size)"
               v-model="row.cost"
               inputmode="decimal"
               maxlength="25"
+              aria-required="true"
+              :invalid="Boolean(lineError(row.size, 'unitCostOriginal'))"
+              :aria-describedby="
+                lineError(row.size, 'unitCostOriginal')
+                  ? fieldId('cost-error-' + row.size)
+                  : undefined
+              "
               fluid
+            />
+            <FormFeedback
+              v-if="lineError(row.size, 'unitCostOriginal')"
+              :id="fieldId('cost-error-' + row.size)"
+              :error="lineError(row.size, 'unitCostOriginal')"
             />
           </div>
           <div class="record-field">
-            <label :for="fieldId('price-' + row.size)">
+            <FormLabel :for="fieldId('price-' + row.size)" required>
               Precio USD <span class="sr-only">talla {{ row.size }}</span>
-            </label>
+            </FormLabel>
             <InputText
               :id="fieldId('price-' + row.size)"
               v-model="row.price"
               inputmode="decimal"
               maxlength="19"
+              aria-required="true"
+              :invalid="Boolean(lineError(row.size, 'salePriceUsd'))"
+              :aria-describedby="
+                lineError(row.size, 'salePriceUsd') ? fieldId('price-error-' + row.size) : undefined
+              "
               fluid
+            />
+            <FormFeedback
+              v-if="lineError(row.size, 'salePriceUsd')"
+              :id="fieldId('price-error-' + row.size)"
+              :error="lineError(row.size, 'salePriceUsd')"
             />
           </div>
           <p v-if="estimate(row.size)" class="size-entry-estimate">

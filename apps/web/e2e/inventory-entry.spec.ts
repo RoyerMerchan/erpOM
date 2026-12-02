@@ -81,6 +81,16 @@ test('una reposición conserva el código de la talla y se registra en Compras',
   await expect(size38).toHaveAccessibleDescription('');
   await size39.check();
   await expect(size39).toHaveAccessibleDescription('Agotada 1 a ingresar');
+  await expect(page.getByLabel('Precio USD talla 39')).toHaveValue('45.00');
+  await choose(page, page.getByLabel('Proveedor', { exact: true }), supplier.name, supplier.name);
+  await page.getByRole('button', { name: 'Calcular importes' }).click();
+  await expect(
+    page.getByText('Modelo 1, talla 39 · Costo unitario: Completa este campo.'),
+  ).toBeVisible();
+  await expect(page.getByLabel('Costo unitario talla 39')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByLabel('Costo unitario talla 39')).toHaveAccessibleDescription(
+    'Completa este campo.',
+  );
   await sizes.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('entrada-escritorio.png') });
 
@@ -129,6 +139,7 @@ test('una reposición conserva el código de la talla y se registra en Compras',
   await expect(page.getByRole('heading', { name: 'Agregar más pares' })).toBeVisible();
   await expect(page.getByText('Talla 38', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Precio de venta en USD')).toHaveValue('45.00');
+  await expect(page.getByLabel('Costo por par en USD')).toHaveValue('20.00');
   await expect(page.getByLabel('Origen del modelo')).toHaveCount(0);
   await choose(page, page.getByLabel('Proveedor', { exact: true }), supplier.name, supplier.name);
   await page.getByLabel('Pares recibidos').fill('2');

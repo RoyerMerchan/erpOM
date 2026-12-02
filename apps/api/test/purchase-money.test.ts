@@ -69,3 +69,44 @@ it('muestra el valor original sin tasa y rechaza una escala monetaria incompatib
     }).success,
   ).toBe(false);
 });
+
+it('exige mensajes claros al omitir costo, precio o ingresar una cantidad inválida', () => {
+  const base = {
+    supplierId,
+    documentAt,
+    currencyCode: 'USD',
+  };
+  const emptyCost = purchaseInput.safeParse({
+    ...base,
+    groups: [{ model, lines: [{ size: 36, quantity: 1, unitCostOriginal: '', salePriceUsd: '55' }] }],
+  });
+  expect(emptyCost.success).toBe(false);
+  if (!emptyCost.success) {
+    expect(emptyCost.error.issues[0]?.message).toBe('Completa este campo.');
+  }
+
+  const emptyPrice = purchaseInput.safeParse({
+    ...base,
+    groups: [{ model, lines: [{ size: 36, quantity: 1, unitCostOriginal: '20', salePriceUsd: '  ' }] }],
+  });
+  expect(emptyPrice.success).toBe(false);
+  if (!emptyPrice.success) {
+    expect(emptyPrice.error.issues[0]?.message).toBe('Completa este campo.');
+  }
+
+  for (const invalidQty of [0, 1.5, Number.NaN]) {
+    const result = purchaseInput.safeParse({
+      ...base,
+      groups: [
+        {
+          model,
+          lines: [{ size: 36, quantity: invalidQty, unitCostOriginal: '20', salePriceUsd: '55' }],
+        },
+      ],
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toMatch(/cantidad/i);
+    }
+  }
+});

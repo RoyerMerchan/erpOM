@@ -108,6 +108,102 @@ export function operationKey() {
   };
 }
 
+export type LineFieldErrors = {
+  quantity?: string;
+  unitCostOriginal?: string;
+  salePriceUsd?: string;
+};
+export type GroupFieldErrors = {
+  model?: string;
+  brand?: string;
+  color?: string;
+  lines?: string;
+  bySize: Record<number, LineFieldErrors>;
+};
+type ValidationIssue = { path: readonly PropertyKey[]; message: string };
+type GroupLines = { lines: readonly { size: number }[] };
+
+const lineFieldLabels: Record<keyof LineFieldErrors, string> = {
+  quantity: 'Cantidad',
+  unitCostOriginal: 'Costo unitario',
+  salePriceUsd: 'Precio USD',
+};
+const restockFieldLabels: Record<keyof LineFieldErrors, string> = {
+  quantity: 'Pares recibidos',
+  unitCostOriginal: 'Costo por par',
+  salePriceUsd: 'Precio de venta en USD',
+};
+const topFieldLabels: Record<string, string> = {
+  supplierId: 'Proveedor',
+  documentAt: 'Fecha del documento',
+  currencyCode: 'Moneda de la compra',
+  unitsPerUsd: 'Tasa de cambio',
+  reference: 'Factura o referencia',
+  freightOriginal: 'Costo de envío',
+  notes: 'Observaciones',
+};
+
+function isLineField(value: unknown): value is keyof LineFieldErrors {
+  return value === 'quantity' || value === 'unitCostOriginal' || value === 'salePriceUsd';
+}
+
+export function groupIssueMessages(
+  issues: readonly ValidationIssue[],
+  groups: readonly GroupLines[],
+): GroupFieldErrors[] {
+  const result = groups.map<GroupFieldErrors>(() => ({ bySize: {} }));
+  for (const issue of issues) {
+    const [root, groupIndex, section, third, fourth] = issue.path;
+    if (root !== 'groups' || typeof groupIndex !== 'number') continue;
+    const entry = result[groupIndex];
+    if (!entry) continue;
+    if (section === 'model') {
+      if (third === 'brand') entry.brand ??= issue.message;
+      else entry.model ??= issue.message;
+    } else if (section === 'color') {
+      entry.color ??= issue.message;
+    } else if (section === 'lines') {
+      if (issue.path.length === 3) {
+        entry.lines ??= issue.message;
+      } else if (typeof third === 'number' && isLineField(fourth)) {
+        const size = groups[groupIndex]?.lines[third]?.size;
+        if (typeof size === 'number') {
+          const current = (entry.bySize[size] ??= {});
+          current[fourth] ??= issue.message;
+        }
+      }
+    }
+  }
+  return result;
+}
+
+export function purchaseSummaryError(
+  issues: readonly ValidationIssue[],
+  groups: readonly GroupLines[],
+  restock: boolean,
+): string {
+  const issue = issues[0];
+  if (!issue) return '';
+  const [root, groupIndex, section, lineIndex, field] = issue.path;
+  if (root === 'groups' && typeof groupIndex === 'number') {
+    if (section === 'lines' && typeof lineIndex === 'number') {
+      const size = groups[groupIndex]?.lines[lineIndex]?.size;
+      if (typeof size === 'number') {
+        const labels = restock ? restockFieldLabels : lineFieldLabels;
+        const fieldLabel = isLineField(field) ? labels[field] : '';
+        const prefix = restock ? `Talla ${size}` : `Modelo ${groupIndex + 1}, talla ${size}`;
+        return `${prefix}${fieldLabel ? ' · ' + fieldLabel : ''}: ${issue.message}`;
+      }
+    }
+    return `Modelo ${groupIndex + 1}: ${issue.message}`;
+  }
+  if (typeof root === 'string') {
+    const label = topFieldLabels[root];
+    return label ? `${label}: ${issue.message}` : issue.message;
+  }
+  return issue.message;
+}
+
 export function paymentDraft(): PaymentDraft {
   return {
     accountId: null,

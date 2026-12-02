@@ -2,16 +2,17 @@ import type { InventoryRow, SessionUser, inventoryQuerySchema } from '@max-sport
 import type { z } from 'zod';
 import type { Database } from '../database.js';
 import { Prisma } from '../generated/prisma/client.js';
-import { decimal } from '../purchasing/money.js';
+import { cents, decimal } from '../purchasing/money.js';
 
 type Query = z.output<typeof inventoryQuerySchema>;
 type Record = Omit<
   InventoryRow,
-  'salePriceUsd' | 'lastPurchaseAt' | 'unitCostUsd' | 'marginUsd'
+  'salePriceUsd' | 'lastPurchaseAt' | 'unitCostUsd' | 'lastCostUsd' | 'marginUsd'
 > & {
   salePriceUsd: Prisma.Decimal;
   lastPurchaseAt: Date | null;
   unitCost?: Prisma.Decimal | null;
+  lastCost?: Prisma.Decimal | null;
 };
 const from = Prisma.sql`FROM "product_variants" v
   JOIN "product_models" m ON m.id = v.model_id
@@ -51,7 +52,19 @@ export async function inventoryPage(database: Database, query: Query, actor: Ses
     SELECT l.unit_cost_usd FROM "inventory_lots" l
     WHERE l.variant_id = v.id AND l.remaining_quantity > 0
     ORDER BY l.received_at ASC, l.id ASC LIMIT 1
-  ) AS "unitCost"`
+  ) AS "unitCost", COALESCE(
+    (
+      SELECT pi.unit_cost_usd FROM "purchase_items" pi
+      JOIN "purchases" p ON p.id = pi.purchase_id
+      WHERE pi.variant_id = v.id AND p.status = 'CONFIRMED'
+      ORDER BY p.received_at DESC, p.id DESC LIMIT 1
+    ),
+    (
+      SELECT l.unit_cost_usd FROM "inventory_lots" l
+      WHERE l.variant_id = v.id
+      ORDER BY l.received_at DESC, l.id DESC LIMIT 1
+    )
+  ) AS "lastCost"`
     : Prisma.empty;
 
   const [records, count] = await database.$transaction(
@@ -75,15 +88,23 @@ export async function inventoryPage(database: Database, query: Query, actor: Ses
   );
 
   const items: InventoryRow[] = records.map(
-    ({ unitCost, salePriceUsd, lastPurchaseAt, ...record }) => ({
-      ...record,
-      salePriceUsd: salePriceUsd.toFixed(2),
-      lastPurchaseAt: lastPurchaseAt?.toISOString() ?? null,
-      ...(showCost ? { unitCostUsd: unitCost?.toFixed() ?? null } : {}),
-      ...(showMargin
-        ? { marginUsd: unitCost ? decimal(salePriceUsd).sub(unitCost).toFixed(2) : null }
-        : {}),
-    }),
+    ({ unitCost, lastCost, salePriceUsd, lastPurchaseAt, ...record }) => {
+      const normalizedLastCost = lastCost ? cents(lastCost) : null;
+      return {
+        ...record,
+        salePriceUsd: salePriceUsd.toFixed(2),
+        lastPurchaseAt: lastPurchaseAt?.toISOString() ?? null,
+        ...(showCost
+          ? {
+              unitCostUsd: unitCost?.toFixed() ?? null,
+              lastCostUsd: normalizedLastCost?.gt(0) ? normalizedLastCost.toFixed(2) : null,
+            }
+          : {}),
+        ...(showMargin
+          ? { marginUsd: unitCost ? decimal(salePriceUsd).sub(unitCost).toFixed(2) : null }
+          : {}),
+      };
+    },
   );
   return { items, total: Number(count[0]?.total ?? 0n) };
 }

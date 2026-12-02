@@ -19,6 +19,7 @@ const optionalText = (max: number) =>
 export const originalMoneySchema = z
   .string()
   .trim()
+  .min(1, 'Completa este campo.')
   .regex(/^\d{1,16}(?:\.\d{1,8})?$/, 'Usa un importe con hasta 16 enteros y 8 decimales.');
 const positiveOriginal = originalMoneySchema.refine(
   (amount) => /[1-9]/.test(amount),
@@ -28,7 +29,11 @@ const rate = unitsPerUsdSchema.nullable().default(null);
 
 export const purchaseLineInput = z.object({
   size: sizeSchema,
-  quantity: z.number().int().min(1).max(100_000),
+  quantity: z
+    .number({ error: 'Ingresa una cantidad entera mayor que cero.' })
+    .int('Ingresa una cantidad entera mayor que cero.')
+    .min(1, 'Ingresa una cantidad mayor que cero.')
+    .max(100_000, 'La cantidad máxima por talla es 100.000.'),
   unitCostOriginal: positiveOriginal,
   salePriceUsd: salePriceSchema,
 });
@@ -213,6 +218,7 @@ export const inventoryRowSchema = z.object({
   salePriceUsd: z.string(),
   lastPurchaseAt: date.nullable(),
   unitCostUsd: z.string().nullable().optional(),
+  lastCostUsd: z.string().nullable().optional(),
   marginUsd: z.string().nullable().optional(),
 });
 export const stockMovementSchema = z.object({

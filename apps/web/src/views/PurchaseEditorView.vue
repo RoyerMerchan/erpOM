@@ -29,11 +29,15 @@ import {
   createGroup,
   decimalText,
   failureMessage,
+  groupIssueMessages,
   modelGroupPayload,
+  purchaseSummaryError,
 } from '../purchasing/form';
+import type { GroupFieldErrors } from '../purchasing/form';
 import PurchaseTotals from '../purchasing/PurchaseTotals.vue';
 import {
   createDraft,
+  getInventory,
   getPurchase,
   getQuote,
   previewDraft,
@@ -64,13 +68,23 @@ const error = ref('');
 const loadError = ref('');
 const loading = ref(Boolean(props.id || props.variantId));
 const restock = ref<ReturnType<typeof variantRecord.parse>>();
+const restockAutoCost = ref<string>();
 const restockLine = computed(() =>
   draft.groups[0]?.rows.find((line) => line.size === restock.value?.size),
 );
 const active = ref<'preview' | 'save' | 'quote'>();
 const purchaseErrors = ref<Record<string, string>>({});
+const groupErrors = ref<GroupFieldErrors[]>([]);
+const restockErrors = computed(() =>
+  restock.value ? groupErrors.value[0]?.bySize[restock.value.size] : undefined,
+);
 const purchaseExtras = ref<HTMLDetailsElement>();
 const currency = computed(() => (typeof draft.currencyCode === 'string' ? draft.currencyCode : ''));
+const restockCostHint = computed(() =>
+  currency.value === 'USD' && restockAutoCost.value
+    ? 'Se cargó el último costo registrado en USD.'
+    : undefined,
+);
 const appliedQuote = ref<{
   currency: string;
   documentAt: string;
@@ -112,6 +126,17 @@ const payload = computed(() => ({
 }));
 watch(payload, () => {
   preview.value = undefined;
+  error.value = '';
+  purchaseErrors.value = {};
+  groupErrors.value = [];
+});
+watch(currency, (next) => {
+  if (!restockLine.value || !restockAutoCost.value) return;
+  if (next !== 'USD' && restockLine.value.cost === restockAutoCost.value) {
+    restockLine.value.cost = '';
+  } else if (next === 'USD' && !restockLine.value.cost.trim()) {
+    restockLine.value.cost = restockAutoCost.value;
+  }
 });
 
 async function load() {
@@ -166,7 +191,22 @@ async function loadRestock(variantId: string) {
   }
   group.modelId = item.modelId;
   group.color = item.color ?? '';
-  Object.assign(line, { selected: true, quantity: '', price: item.salePriceUsd });
+  let lastCost: string | null = null;
+  if (session.can('inventory.read') && session.can('costs.read')) {
+    try {
+      const result = await getInventory({ variantId: id.data, limit: '1', page: '1' });
+      lastCost = result.items[0]?.lastCostUsd ?? null;
+    } catch {
+      lastCost = null;
+    }
+  }
+  restockAutoCost.value = lastCost ?? undefined;
+  Object.assign(line, {
+    selected: true,
+    quantity: '',
+    cost: currency.value === 'USD' && lastCost ? lastCost : '',
+    price: item.salePriceUsd,
+  });
   draft.groups = [group];
   restock.value = item;
 }
@@ -174,26 +214,20 @@ async function loadRestock(variantId: string) {
 function validated(): PurchaseInput | undefined {
   error.value = '';
   purchaseErrors.value = {};
+  groupErrors.value = [];
   const parsed = purchaseInput.safeParse(payload.value);
   if (parsed.success) return parsed.data;
   purchaseErrors.value = fieldIssueMessages(parsed.error.issues);
+  groupErrors.value = groupIssueMessages(parsed.error.issues, payload.value.groups);
   const { reference, freightOriginal, notes } = purchaseErrors.value;
   if ((reference || freightOriginal || notes) && purchaseExtras.value) {
     purchaseExtras.value.open = true;
   }
-  const issue = parsed.error.issues.find(
-    ({ path }) =>
-      !path.length ||
-      path[0] === 'groups' ||
-      (path[0] === 'unitsPerUsd' && currency.value === 'USD'),
+  error.value = purchaseSummaryError(
+    parsed.error.issues,
+    payload.value.groups,
+    Boolean(restock.value),
   );
-  if (issue?.path[0] === 'groups' && typeof issue.path[1] === 'number') {
-    const group = issue.path[1];
-    const index = issue.path[3];
-    const size =
-      typeof index === 'number' ? payload.value.groups[group]?.lines[index]?.size : undefined;
-    error.value = 'Modelo ' + (group + 1) + (size ? ', talla ' + size : '') + '. ' + issue.message;
-  } else if (issue) error.value = issue.message;
 }
 
 async function calculate() {
@@ -495,36 +529,66 @@ onMounted(load);
           </p>
           <div class="record-fields procurement-fields">
             <div class="record-field">
-              <label for="restock-quantity">Pares recibidos</label>
+              <FormLabel for="restock-quantity" required>Pares recibidos</FormLabel>
               <InputText
                 id="restock-quantity"
                 v-model="restockLine.quantity"
                 inputmode="numeric"
                 maxlength="6"
+                aria-required="true"
+                :invalid="Boolean(restockErrors?.quantity)"
+                :aria-describedby="restockErrors?.quantity ? 'restock-quantity-error' : undefined"
                 fluid
+              />
+              <FormFeedback
+                v-if="restockErrors?.quantity"
+                id="restock-quantity-error"
+                :error="restockErrors.quantity"
               />
             </div>
             <div class="record-field">
-              <label for="restock-cost">Costo por par en {{ inputCurrencyLabel(currency) }}</label>
+              <FormLabel for="restock-cost" required
+                >Costo por par en {{ inputCurrencyLabel(currency) }}</FormLabel
+              >
               <InputText
                 id="restock-cost"
                 v-model="restockLine.cost"
                 inputmode="decimal"
                 maxlength="25"
+                aria-required="true"
+                :invalid="Boolean(restockErrors?.unitCostOriginal)"
+                :aria-describedby="
+                  restockErrors?.unitCostOriginal || restockCostHint
+                    ? 'restock-cost-feedback'
+                    : undefined
+                "
                 fluid
+              />
+              <FormFeedback
+                v-if="restockErrors?.unitCostOriginal || restockCostHint"
+                id="restock-cost-feedback"
+                :error="restockErrors?.unitCostOriginal"
+                :hint="restockCostHint"
               />
             </div>
             <div class="record-field">
-              <label for="restock-price">Precio de venta en USD</label>
+              <FormLabel for="restock-price" required>Precio de venta en USD</FormLabel>
               <InputText
                 id="restock-price"
                 v-model="restockLine.price"
                 :readonly="!session.can('variants.update')"
                 inputmode="decimal"
                 maxlength="19"
+                aria-required="true"
+                :invalid="Boolean(restockErrors?.salePriceUsd)"
+                aria-describedby="restock-price-hint"
                 fluid
               />
-              <small class="record-hint">Se cargó el precio que ya tiene esta talla.</small>
+              <FormFeedback
+                id="restock-price-hint"
+                :error="restockErrors?.salePriceUsd"
+                hint="Se cargó el precio que ya tiene esta talla."
+              />
             </div>
           </div>
         </section>
@@ -535,6 +599,7 @@ onMounted(load);
             :model-value="group"
             :index="index"
             :currency="currency"
+            :errors="groupErrors[index]"
             @update:model-value="draft.groups[index] = $event"
             :can-remove="draft.groups.length > 1"
             :rates="preview?.lines"

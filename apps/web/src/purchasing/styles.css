@@ -245,6 +245,10 @@
   border-radius: 0.5rem;
 }
 
+.size-entry-row:has(.field-error) {
+  align-items: start;
+}
+
 .size-entry-row h4 {
   align-self: center;
   margin: 0;
